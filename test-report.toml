@@ -1,9 +1,9 @@
-baseline_tests = ["test_execution.Execution.test_clone", "test_execution.Execution.test_disagreement", "test_execution.Execution.test_external", "test_execution.Execution.test_failure", "test_execution.Execution.test_nonzero_and_replay", "test_execution.Execution.test_review", "test_execution.Execution.test_revocation", "test_execution.Execution.test_scheduled_claim", "test_execution.Execution.test_window_means", "test_notebook.Notebook.test_adoption", "test_notebook.Notebook.test_artifact", "test_notebook.Notebook.test_automation", "test_notebook.Notebook.test_calendar", "test_notebook.Notebook.test_concurrency", "test_notebook.Notebook.test_crash", "test_notebook.Notebook.test_disagreement", "test_notebook.Notebook.test_dst", "test_notebook.Notebook.test_invalid", "test_notebook.Notebook.test_migration", "test_notebook.Notebook.test_roundtrip"]
-execution_tests = ["test_runtime.Runtime.test_ambiguous_measurement", "test_runtime.Runtime.test_blockers", "test_runtime.Runtime.test_campaign", "test_runtime.Runtime.test_campaign_cancel", "test_runtime.Runtime.test_claim", "test_runtime.Runtime.test_count", "test_runtime.Runtime.test_cpu_limit", "test_runtime.Runtime.test_drift", "test_runtime.Runtime.test_excess_output", "test_runtime.Runtime.test_interrupted_pair", "test_runtime.Runtime.test_lost_launch", "test_runtime.Runtime.test_matched_claim", "test_runtime.Runtime.test_memory_limit", "test_runtime.Runtime.test_missing_claim", "test_runtime.Runtime.test_reconciliation", "test_runtime.Runtime.test_restricted_io", "test_runtime.Runtime.test_running_cancel", "test_runtime.Runtime.test_summary", "test_runtime.Runtime.test_unavailable_backend", "test_runtime.Runtime.test_wall_limit", "test_runtime.Runtime.test_wrong_units"]
+baseline_tests = ["test_execution.Execution.test_clone", "test_execution.Execution.test_disagreement", "test_execution.Execution.test_external", "test_execution.Execution.test_failure", "test_execution.Execution.test_nonzero_and_replay", "test_execution.Execution.test_review", "test_execution.Execution.test_revocation", "test_execution.Execution.test_scheduled_claim", "test_execution.Execution.test_window_means", "test_notebook.Notebook.test_adoption", "test_notebook.Notebook.test_artifact", "test_notebook.Notebook.test_automation", "test_notebook.Notebook.test_calendar", "test_notebook.Notebook.test_concurrency", "test_notebook.Notebook.test_crash", "test_notebook.Notebook.test_disagreement", "test_notebook.Notebook.test_dst", "test_notebook.Notebook.test_invalid", "test_notebook.Notebook.test_migration", "test_notebook.Notebook.test_roundtrip", "test_notebook.SnapshotTests.test_editable_keys_match_schema", "test_notebook.SnapshotTests.test_generated_values", "test_notebook.SnapshotTests.test_large_parser_entries_are_bounded", "test_notebook.SnapshotTests.test_parse_reuse_and_isolation", "test_notebook.SnapshotTests.test_recheck_symlink_on_cached_path", "test_notebook.SnapshotTests.test_spec_cache"]
+execution_tests = ["test_runtime.ProductTests.test_csv_shape", "test_runtime.Runtime.test_ambiguous_measurement", "test_runtime.Runtime.test_blockers", "test_runtime.Runtime.test_campaign", "test_runtime.Runtime.test_campaign_cancel", "test_runtime.Runtime.test_claim", "test_runtime.Runtime.test_count", "test_runtime.Runtime.test_cpu_limit", "test_runtime.Runtime.test_drift", "test_runtime.Runtime.test_excess_output", "test_runtime.Runtime.test_interrupted_pair", "test_runtime.Runtime.test_lost_launch", "test_runtime.Runtime.test_matched_claim", "test_runtime.Runtime.test_memory_limit", "test_runtime.Runtime.test_missing_claim", "test_runtime.Runtime.test_reconciliation", "test_runtime.Runtime.test_restricted_io", "test_runtime.Runtime.test_running_cancel", "test_runtime.Runtime.test_same_size_input_drift", "test_runtime.Runtime.test_summary", "test_runtime.Runtime.test_unavailable_backend", "test_runtime.Runtime.test_wall_limit", "test_runtime.Runtime.test_wrong_units"]
 unit_skipped = []
 digest_vector_verified = true
 execution_demo = "passed"
-unit_tests = 41
+unit_tests = 49
 unit_failures = 0
 
 [[subprocess_check]]
@@ -184,12 +184,12 @@ coverage = "Repeated unapproved plan, byte snapshot, scope export and dependency
 [[execution_acceptance]]
 id = "E03"
 status = "tested"
-coverage = "Compiled summary and line count with independent declarations and metric units."
+coverage = "Compiled summary and line count with independent declarations, CSV shape and metric units."
 
 [[execution_acceptance]]
 id = "E04"
 status = "partial"
-coverage = "Unavailable launcher, clone, revocation, wider limits, changed input. Expiry matrix incomplete."
+coverage = "Unavailable launcher, clone, revocation, wider limits, changed input including same-size drift, symlink recheck. Expiry matrix incomplete."
 
 [[execution_acceptance]]
 id = "E05"
@@ -1797,7 +1797,7 @@ exit = 0
 id = "A01"
 name = "TOML-only storage and interoperability"
 status = "partial"
-coverage = "Walkthrough TOML audit and malformed inputs"
+coverage = "Walkthrough TOML audit, generated types, malformed inputs and spec cache integrity"
 
 [[acceptance]]
 id = "A02"
@@ -1839,7 +1839,7 @@ coverage = "Concurrent CLI writers, retries and adoption"
 id = "A08"
 name = "Crash consistency"
 status = "partial"
-coverage = "Interrupted replacement, recovery and conflicting bytes"
+coverage = "Interrupted replacement, recovery, conflicting bytes, snapshot isolation and cache limits"
 
 [[acceptance]]
 id = "A09"
@@ -1899,4 +1899,4 @@ coverage = "Every path checked for registry and help. Success fixtures are selec
 id = "A18"
 name = "Agent round trip through the CLI"
 status = "partial"
-coverage = "Pinned edits, conflict, pagination, migration checks and disagreement"
+coverage = "Editable field filtering, pinned edits, conflict, pagination, migration checks and disagreement"

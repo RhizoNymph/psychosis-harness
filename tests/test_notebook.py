@@ -1,5 +1,6 @@
 import datetime as dt
 import subprocess
+import tempfile
 import tomllib
 import unittest
 from pathlib import Path
@@ -8,7 +9,75 @@ from unittest.mock import patch
 from contract import files
 from demo import BASE, Scratch, dump, storage
 
+from notebook_cli import contract, schema
 from notebook_cli.science import evaluate
+
+
+class SnapshotTests(unittest.TestCase):
+    def test_parse_reuse_and_isolation(self):
+        with patch.object(tomllib, "loads", wraps=tomllib.loads) as loads:
+            parse = storage.snapshot_parser()
+            text = '[[changes]]\nid = "A"'
+            parse(text)["changes"][0]["id"] = "B"
+            self.assertEqual(parse(text)["changes"][0]["id"], "A")
+            self.assertEqual(loads.call_count, 1)
+            self.assertEqual(parse(text.replace("A", "C"))["changes"][0]["id"], "C")
+            self.assertEqual(loads.call_count, 2)
+
+    def test_large_parser_entries_are_bounded(self):
+        with patch.object(tomllib, "loads", wraps=tomllib.loads) as loads:
+            parse = storage.snapshot_parser()
+            for length in (9000, 150000):
+                text = 'data = "' + "a" * length + '"'
+                self.assertEqual(parse(text), parse(text))
+            self.assertEqual(loads.call_count, 3)
+
+    def test_spec_cache(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (root / "__pycache__").mkdir()
+        src = root / "TEST-SPEC.toml"
+        src.write_text("n = 1")
+        pin = contract.digest(src.read_bytes() + b'\0{"n":1}')
+        cache = root / "__pycache__" / ("TEST-" + pin + ".json")
+        with (
+            patch.object(contract, "__file__", str(root / "contract.py")),
+            patch.object(contract.sys, "dont_write_bytecode", False),
+        ):
+            self.assertEqual(contract.load("TEST", pin), {"n": 1})
+            with patch.object(tomllib, "loads", side_effect=AssertionError):
+                self.assertEqual(contract.load("TEST", pin), {"n": 1})
+            cache.write_text('{"n":2}')
+            self.assertEqual(contract.load("TEST", pin), {"n": 1})
+            cache.write_text('{"n":1}')
+            src.write_text("n = 3")
+            self.assertEqual(contract.load("TEST", pin), {"n": 3})
+
+    def test_generated_values(self):
+        stamp = dt.datetime(2026, 1, 1, 2, 3, 4, 5, dt.UTC)
+        record = {
+            "instant": stamp,
+            "nested": [{"when": stamp.astimezone(dt.timezone(dt.timedelta(hours=2)))}],
+            "date": stamp.date(),
+            "values": [False, 1, 1.5, 'quoted "\n# λ', {"empty": []}],
+        }
+        text = contract.generated(record)
+        self.assertIn("2026-01-01T02:03:04.000005Z", text)
+        self.assertIn("04:03:04.000005+02:00", text)
+        self.assertEqual(tomllib.loads(text), record)
+
+    def test_recheck_symlink_on_cached_path(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        path = storage.safe(root, "jobs/test.toml")
+        path.parent.symlink_to(root, target_is_directory=True)
+        with self.assertRaises(contract.Error) as exc:
+            storage.safe(root, "jobs/test.toml")
+        self.assertEqual(exc.exception.info["code"], "UNTRUSTED_PATH")
+
+    def test_editable_keys_match_schema(self):
+        for kind, model in schema.MODELS.items():
+            record = dict.fromkeys(model)
+            record.update(kind=kind, revision=1)
+            self.assertEqual(set(schema.editable(record)), set(schema.writable(kind)))
 
 
 class Notebook(unittest.TestCase):

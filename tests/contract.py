@@ -196,14 +196,14 @@ if __name__ == "__main__":
         if not run.wasSuccessful():
             raise SystemExit(1)
         coverage = [
-            "Walkthrough TOML audit and malformed inputs",
+            "Walkthrough TOML audit, generated types, malformed inputs and spec cache integrity",
             "Seven-day calendar, midnight and DST",
             "Backfill preview, reflow and corrections",
             "Direction cycle, finding movement and backlinks",
             "Inconclusive measurement and synthetic claim",
             "Artifact drift, freeze, replay and nonzero exit",
             "Concurrent CLI writers, retries and adoption",
-            "Interrupted replacement, recovery and conflicting bytes",
+            "Interrupted replacement, recovery, conflicting bytes, snapshot isolation and cache limits",
             "Interval scheduling, pause and duplicate occurrence",
             "Revocation, clone, failed invariant and trust denial",
             "Historical reads, correction and reviewed classification",
@@ -213,15 +213,15 @@ if __name__ == "__main__":
             "Matched, disagreed, invalid units and tolerance boundary",
             "Independence groups, external reports and scheduled checks",
             "Every path checked for registry and help. Success fixtures are selective",
-            "Pinned edits, conflict, pagination, migration checks and disagreement",
+            "Editable field filtering, pinned edits, conflict, pagination, migration checks and disagreement",
         ]
         ready = supported()
         checks = demo() if ready else []
         extra = [
             "Registry and help for all paths. Selective success and failure fixtures.",
             "Repeated unapproved plan, byte snapshot, scope export and dependency drift.",
-            "Compiled summary and line count with independent declarations and metric units.",
-            "Unavailable launcher, clone, revocation, wider limits, changed input. Expiry matrix incomplete.",
+            "Compiled summary and line count with independent declarations, CSV shape and metric units.",
+            "Unavailable launcher, clone, revocation, wider limits, changed input including same-size drift, symlink recheck. Expiry matrix incomplete.",
             "File, memory, CPU, wall, diagnostics, cancellation, wrong units and syscall denials.",
             "Launch intent interruption, interrupted sealed publication, transaction recovery and duplicate requests. Some crash points untested.",
             "External agreement, disagreement, explicit missingness, ambiguous measurement rejection and legacy process failure. Null matrix incomplete.",

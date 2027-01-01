@@ -1,21 +1,45 @@
 import datetime as dt
-import difflib
 import hashlib
+import json
 import math
 import re
+import sys
 import tomllib
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-import tomlkit
+import tomli_w
 
 
-def load(name):
-    return tomllib.loads(Path(__file__).with_name(name + "-SPEC.toml").read_text())
+def load(name, expected):
+    # Only accept an encoding pinned together with the exact specification.
+    # An edited spec, stale cache, or read-only install always works from TOML.
+    raw = Path(__file__).with_name(name + "-SPEC.toml").read_bytes()
+    cache = Path(__file__).parent / "__pycache__" / (name + "-" + expected + ".json")
+    try:
+        if cache.is_file() and not cache.is_symlink():
+            with cache.open("rb") as stream:
+                data = stream.read(1024 * 1024)
+            if hashlib.sha256(raw + b"\0" + data).hexdigest() == expected:
+                return json.loads(data)
+    except OSError:
+        pass
+    spec = tomllib.loads(raw.decode())
+    if not sys.dont_write_bytecode:
+        try:
+            data = json.dumps(spec, separators=(",", ":")).encode()
+            if hashlib.sha256(raw + b"\0" + data).hexdigest() == expected:
+                with cache.open("xb") as stream:
+                    stream.write(data)
+        except (OSError, TypeError):
+            pass
+    return spec
 
 
-CLI = load("CLI")
-SPEC = load("RESEARCH")
+CLI = load("CLI", "8c1886f7ca47f0f761d47ad86a38bb5eba230bf7b7ef9136980a18b89ec860f6")
+SPEC = load(
+    "RESEARCH", "1700b31dee1301e7162dedd959865ccb19a7c6768ed2a315dccf09798a9e05d9"
+)
 VERSION = CLI["contract"]["version"]
 assert VERSION == SPEC["handoff"]["version"]
 ALIASES = CLI["aliases"]
@@ -84,7 +108,30 @@ def parse_doc(raw):
     return d
 
 
+class _Instant(dt.datetime):
+    def __str__(self):
+        text = self.isoformat()
+        return text[:-6] + "Z" if text.endswith("+00:00") else text
+
+
+def _timestamps(value):
+    # Tomli-W calls str(datetime). Keep the notebook's ISO UTC spelling.
+    if isinstance(value, dt.datetime):
+        return _Instant.fromisoformat(value.isoformat())
+    if isinstance(value, dict):
+        return {k: _timestamps(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_timestamps(v) for v in value]
+    return value
+
+
+def generated(d):
+    return tomli_w.dumps(_timestamps(d))
+
+
 def dump(d):
+    import tomlkit
+
     return tomlkit.dumps(d).rstrip() + "\n"
 
 
@@ -319,6 +366,8 @@ def parse(argv, service=False):
             f,
         )
     if path not in REG:
+        import difflib
+
         suggestion = difflib.get_close_matches(" ".join([path, *words]), REG, 1)
         raise Error(
             "USAGE", "Expected a command. Try " + (suggestion or [path + " --help"])[0]

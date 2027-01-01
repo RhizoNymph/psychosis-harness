@@ -7,13 +7,11 @@ import time
 import tomllib
 import uuid
 from contextlib import contextmanager
-from copy import deepcopy
+from functools import lru_cache
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-import tomlkit
-
-from .contract import REF, SLUG, SPEC, Error, digest, dump, require
+from .contract import REF, SLUG, SPEC, Error, digest, dump, generated, require
 from .schema import CATEGORIES, SCHEMAS, schema, template
 
 PREFIX = {
@@ -150,18 +148,25 @@ def local_policy(root, project):
     return {}
 
 
-def safe(root, name):
+@lru_cache(maxsize=2048)
+def _path_parts(root, name):
     p = Path(name)
     require(
         not p.is_absolute() and ".." not in p.parts and p.suffix == ".toml",
         "Unsafe notebook path",
         "UNTRUSTED_PATH",
     )
-    q = root
-    for x in p.parts:
-        q = q / x
-        require(not q.is_symlink(), "Symlink in notebook", "UNTRUSTED_PATH")
-    return q
+    return root / p, p.parts
+
+
+def safe(root, name):
+    # Reuse only the lexical work. A symlink may appear between calls.
+    path, parts = _path_parts(root, name)
+    q = os.fspath(root)
+    for part in parts:
+        q = os.path.join(q, part)
+        require(not os.path.islink(q), "Symlink in notebook", "UNTRUSTED_PATH")
+    return path
 
 
 def replay(root, stage, preview=False):
@@ -303,8 +308,55 @@ def nested(r):
             yield x, "artifact"
 
 
+def edit_document(source, r):
+    import tomlkit
+
+    doc = tomlkit.parse(source.decode())
+    original = doc.unwrap()
+    for key in list(doc):
+        if key not in r:
+            del doc[key]
+    for key, v in r.items():
+        if key not in original or original[key] != v or type(original[key]) != type(v):
+            doc[key] = v
+    return dump(doc).encode()
+
+
+def copy_toml(value):
+    # Parsed TOML is a tree. Only tables and arrays are mutable.
+    if type(value) is dict:
+        result = value.copy()
+        for k, v in value.items():
+            if type(v) is dict or type(v) is list:
+                result[k] = copy_toml(v)
+        return result
+    if type(value) is list:
+        return [copy_toml(v) for v in value]
+    return value
+
+
+def snapshot_parser():
+    # Scope reuse to one daemon invocation. Always reread the files and key by
+    # full contents so replacements are visible even with identical metadata.
+    small = lru_cache(maxsize=1024)(tomllib.loads)
+    large = lru_cache(maxsize=32)(tomllib.loads)
+
+    def parse(text):
+        # Keep long journals and campaign manifests from displacing the
+        # many small transaction records. Never retain arbitrary-size input.
+        if len(text) > 128 * 1024:
+            return tomllib.loads(text)
+        cached = small if len(text) <= 8192 else large
+        # Transactions and records can both be mutated by a Store.
+        return copy_toml(cached(text))
+
+    return parse
+
+
 class Store:
-    def __init__(self, root, now, f, cmd, snapshot=None):
+    def __init__(self, root, now, f, cmd, snapshot=None, *, parse=None):
+        parse = parse or tomllib.loads
+        self.parse = parse
         self.root = root
         self.now = now
         self.f = f
@@ -325,17 +377,20 @@ class Store:
         self.receipt = {}
         self.adopt = {}
         safe(root, "history/transactions/marker.toml")
+        checked_paths = set()
         for p in sorted(
             (root / "history/transactions").glob("TXN-*.toml"),
             key=lambda x: int(x.stem[4:]),
         ):
-            t = tomllib.loads(safe(root, str(p.relative_to(root))).read_text())
+            t = parse(safe(root, "history/transactions/" + p.name).read_text())
             self.transactions[t["id"]] = t
             for row in t["changes"]:
                 i = row["id"]
                 self.history.setdefault(i, []).append(row)
                 self.paths[i] = row["path"]
-                safe(root, row["path"])
+                if row["path"] not in checked_paths:
+                    safe(root, row["path"])
+                    checked_paths.add(row["path"])
             self.counts = t["counters"].copy()
             if snapshot == t["id"]:
                 break
@@ -356,7 +411,7 @@ class Store:
         for i, rows in self.history.items():
             row = rows[-1]
             data = self.image(row)
-            self.records[i] = tomllib.loads(data.decode())
+            self.records[i] = parse(data.decode())
             require(
                 self.records[i]["id"] == i
                 and self.records[i]["revision"] == row["revision"],
@@ -394,7 +449,7 @@ class Store:
             .astimezone(self.zone)
             .date()
         )
-        self.old = deepcopy(self.records) if self.snapshot else {}
+        self.old = copy_toml(self.records) if self.snapshot else {}
         self.txdata = {}
 
     def operator(self):
@@ -509,7 +564,7 @@ class Store:
                 (x for x in self.history.get(i, []) if x["revision"] == int(rev)), None
             )
             require(row, "Missing revision " + ref, "REVISION_NOT_FOUND")
-            r = tomllib.loads(self.image(row).decode())
+            r = self.parse(self.image(row).decode())
         require(
             not kind or r["kind"] == kind,
             "Expected " + str(kind) + " for " + ref,
@@ -586,21 +641,15 @@ class Store:
             source = self.adopt.get(i) or (
                 self.image(old[-1]) if old else self.raw.get(i, b"")
             )
-            doc = tomlkit.parse(source.decode()) if source else tomlkit.document()
-            original = doc.unwrap()
-            for key in list(doc):
-                if key not in r:
-                    del doc[key]
-            for key, v in r.items():
-                if (
-                    key not in original
-                    or original[key] != v
-                    or type(original[key]) != type(v)
-                ):
-                    doc[key] = v
-            data = dump(doc).encode()
+            # A byte match proves there is no user formatting to preserve.
+            if not source or (
+                i in self.old and source == generated(self.old[i]).encode()
+            ):
+                data = generated(r).encode()
+            else:
+                data = edit_document(source, r)
             require(
-                tomllib.loads(data.decode()) == r, "Serialization mismatch", "IO_ERROR"
+                self.parse(data.decode()) == r, "Serialization mismatch", "IO_ERROR"
             )
             row = {
                 "id": i,
@@ -647,7 +696,7 @@ class Store:
             tx.update(expected_revision=self.f["expect-revision"])
         if self.receipt:
             tx.update(self.receipt, result=result)
-        files["history/transactions/" + self.tx + ".toml"] = dump(tx).encode()
+        files["history/transactions/" + self.tx + ".toml"] = generated(tx).encode()
         stage = self.root / ".pending" / self.tx
         stage.mkdir(parents=True)
         rows = []
@@ -671,6 +720,9 @@ class Store:
         for p, dirs, names in os.walk(stage, topdown=False):
             sync(p)
         sync(stage.parent)
-        write(stage / "intent.toml", dump({"files": rows, "transaction": tx}).encode())
+        write(
+            stage / "intent.toml",
+            generated({"files": rows, "transaction": tx}).encode(),
+        )
         replay(self.root, stage)
         return {"transaction": self.tx, "changed_paths": sorted(paths), "changed": True}

@@ -63,7 +63,13 @@ def expand(s, spec):
                 "replicate": 1,
                 "seed": u["seed"],
             }
-            m = resolve(s, tool, exp, {}, cell=cell)
+            # Every cell uses the same freeze, inputs, limits and tool.
+            # Resolve them once per expansion. Dispatch still rechecks each
+            # member independently against the approved digest.
+            if not members:
+                m = resolve(s, tool, exp, {}, cell=cell)
+            else:
+                m = dict(members[0], cell=cell, unit_key=cell["unit_key"])
             cells.append(
                 dict(
                     cell,

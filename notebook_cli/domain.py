@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo
 from .contract import ALIASES, SPEC, Error, fingerprint, require
 from .graph import LINKS, edges
 from .journal import append
-from .schema import EVENTS, STATUS, check, editable, writable
+from .schema import EVENTS, STATUS, check, edit_schema, editable, writable
 from .science import artifact, recipe
 from .storage import pin
 
@@ -54,7 +54,7 @@ def validate(s):
     for r in s.records.values():
         k = r["kind"]
         if k in ALIASES["edit"] or k in ("decision", "tool", "results"):
-            check(editable(r), writable(k))
+            check(editable(r), edit_schema(k))
         require(
             r["schema_version"] == 1 and r["revision"] > 0 and r["title"].strip(),
             "Invalid record metadata",

@@ -1,4 +1,5 @@
 from copy import deepcopy
+from functools import cache
 from pathlib import Path
 
 from .contract import ALIASES, CLI, KINDS, SLUG, SPEC, digest, dt, re, require, tomllib
@@ -97,7 +98,10 @@ def fields(s):
     out = {}
     depth = start = 0
     for i, ch in enumerate(s + ","):
-        depth += int(ch in "[{") - int(ch in "]}")
+        if ch in "[{":
+            depth += 1
+        elif ch in "]}":
+            depth -= 1
         if depth or ch != ",":
             continue
         token = s[start:i].strip()
@@ -112,9 +116,11 @@ def fields(s):
         elif "{" in rest:
             typ = "table"
         else:
-            for name in ("integer", "bool", "instant", "date", "number", "local time"):
-                if re.match(r"[!?]? " + name, rest):
-                    typ = name
+            match = re.match(
+                r"[!?]? (integer|bool|instant|date|number|local time)", rest
+            )
+            if match:
+                typ = match[1]
         spec = {
             "type": typ,
             "required": "!" in rest.split("{")[0] or rest.endswith("!"),
@@ -204,20 +210,25 @@ def writable(k, create=False):
     return d
 
 
+@cache
+def edit_schema(kind):
+    # Shared by filtering and validation. Call writable for a mutable copy.
+    return writable(kind)
+
+
 def editable(r):
-    return {k: v for k, v in r.items() if k in writable(r["kind"])}
+    keys = edit_schema(r["kind"])
+    return {k: v for k, v in r.items() if k in keys}
 
 
 def definitions():
+    metadata = fields(
+        "schema_version! integer, kind!, id!, created_by!, created_at! instant, updated_at! instant, revision! integer"
+    )
     for k in KINDS:
         yield (
             "record/" + k,
-            {
-                **MODELS[k],
-                **fields(
-                    "schema_version! integer, kind!, id!, created_by!, created_at! instant, updated_at! instant, revision! integer"
-                ),
-            },
+            {**MODELS[k], **metadata},
         )
     for op in ("create", "edit"):
         for k in ALIASES[op]:

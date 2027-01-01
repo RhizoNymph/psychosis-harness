@@ -1,3 +1,4 @@
+import csv
 import shutil
 import subprocess
 import tomllib
@@ -6,7 +7,34 @@ from pathlib import Path
 
 from demo import BASE, Scratch, dump
 
-from notebook_cli.contract import digest
+from notebook_cli import backend
+from notebook_cli.contract import Error, digest
+
+
+class ProductTests(unittest.TestCase):
+    def test_csv_shape(self):
+        spec = {"media_type": "text/csv", "columns": ["value"]}
+        for data in (
+            b"value",
+            b"value\n4",
+            b"value\n2\n" + b"3\n" * 100000,
+            b'value\r\n"a,b"\r\n',
+            b'value\n"line\nbreak"\n',
+            b"value\n" + b"x" * csv.field_size_limit(),
+        ):
+            backend.shape(data, spec)
+        for data in (
+            b"",
+            b"\n",
+            b"wrong\n4",
+            b"value\n\n",
+            b"value\n4,5",
+            b'value\n"unclosed',
+            b"value\n\xff",
+            b"value\n" + b"x" * (csv.field_size_limit() + 1),
+        ):
+            with self.assertRaises((Error, csv.Error, UnicodeDecodeError)):
+                backend.shape(data, spec)
 
 
 def supported():
@@ -79,12 +107,12 @@ class Runtime(unittest.TestCase):
         )
         self.t.trust.chmod(0o600)
 
-    def setup_design(self, name="summary", variant=None):
+    def setup_design(self, name="summary", variant=None, sample="value\n2\n4\n6\n"):
         src = Path("fixtures/execution/" + name + ".c")
         if variant:
             src.write_text(variant(src.read_text()))
         subprocess.run(["gcc", "-static", "-O2", src, "-o", "code"], check=True)
-        Path("sample.csv").write_text("value\n2\n4\n6\n")
+        Path("sample.csv").write_text(sample)
         refs = []
         for rev, (path, role, media) in enumerate(
             [
@@ -310,6 +338,18 @@ class Runtime(unittest.TestCase):
         self.setup_design()
         self.execute()
         Path("sample.csv").write_text("changed")
+        self.assertEqual(
+            self.call("researchd --root research --once")["result"]["processed"], 0
+        )
+        self.assertEqual(
+            self.call("job show JOB-000001")["result"]["record"]["status"], "blocked"
+        )
+
+    def test_same_size_input_drift(self):
+        self.setup_design()
+        self.execute()
+        path = Path("sample.csv")
+        path.write_text(path.read_text().replace("2", "3"))
         self.assertEqual(
             self.call("researchd --root research --once")["result"]["processed"], 0
         )
