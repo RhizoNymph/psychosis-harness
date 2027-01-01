@@ -1,0 +1,52 @@
+[experiment]
+title = "Can counts alone separate carryover from copying?"
+mode = "exploratory"
+status = "planned"
+directions = ["DIR-000001"]
+question = "Do two mechanisms predict different count distributions?"
+hypothesis = "The matched mechanisms predict identical count distributions."
+rationale = "Test a statistic before using it to infer inheritance."
+owner = "researcher"
+design_version = 1
+independent_variables = ["transition rule"]
+dependent_variables = ["probability of each possible next count"]
+controls = ["Compare against an independent fair draw."]
+assumptions = ["Independent slots", "Equal probability of retention and copying"]
+independent_unit = "starting count"
+
+[protocol]
+design = "Enumerate transitions from every starting count in ten slots."
+conditions = ["carryover", "copying", "fair draw"]
+controls = ["Independent fair draw"]
+measurement_rules = "Compare probabilities at each starting and ending count."
+support_criterion = "All row differences are within absolute tolerance."
+falsification_criterion = "A checked difference exceeds the tolerance."
+inconclusive_criterion = "Any probability row fails normalization."
+uncertainty_method = "Exact enumeration up to floating-point rounding."
+stopping_rule = "Stop after all 11 rows per rule or the first invalid row."
+seed_plan = "No randomness in enumeration."
+exclusions = []
+
+[protocol.parameters]
+slots = 10
+absolute_tolerance = 1e-12
+
+[protocol.resource_limits]
+max_runs = 1
+wall_seconds = 60
+
+[[protocol.procedure]]
+step = 1
+action = "Build and normalize each transition table."
+check = "Each row sums to one within the specified tolerance."
+
+[[protocol.procedure]]
+step = 2
+action = "Compute the largest absolute difference across corresponding rows."
+
+[[protocol.outcomes]]
+metric = "maximum absolute probability difference"
+unit = "probability"
+estimator = "maximum over all entries"
+population = "all possible starting and ending counts"
+timing = "one transition"

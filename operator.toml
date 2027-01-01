@@ -1,0 +1,116 @@
+title = "Local research notebook operator guide"
+version = "0.1.0"
+
+[installation]
+platform = "Python 3.11 or newer on Linux, local filesystem with flock, IANA time zone data. Tested on Python 3.14. Windows, network filesystems and multi-host writers are unsupported."
+build = "uv sync --frozen --no-install-project"
+alternative = "Install this directory with pip in a virtual environment to get research and researchd on PATH."
+launchers = "Run ./research and ./researchd from this checkout after the build. They use the local .venv. For the examples below, put this directory on PATH and switch to a separate workspace. The executable named research occupies that name in the source directory."
+demo = ".venv/bin/python tests/demo.py"
+tests = [".venv/bin/python -m unittest discover -s tests -v", ".venv/bin/python tests/contract.py"]
+offline = "With dependencies installed, the demo runs entirely offline in a temporary directory. It injects a clock and a temporary operator configuration in the test process. It deletes the scratch notebook on exit. No model, server or Git repository is needed."
+contracts = ["notebook_cli/CLI-SPEC.toml", "notebook_cli/RESEARCH-SPEC.toml"]
+
+[authoring]
+start = [
+ "research init --root ./research --name Study --timezone America/Los_Angeles",
+ "research template direction --body-only > direction.toml",
+ "research direction create --input direction.toml --dry-run",
+ "research direction create --input direction.toml --request-id question-1",
+ "research log add --event question --text 'What would distinguish the hypotheses?' --ref DIR-000001",
+ "research template experiment --body-only > experiment.toml",
+ "research experiment create --input experiment.toml",
+ "research experiment freeze EXP-000001 --expect-revision 1 --reason 'Lock the reviewed design'",
+ "research graph DIR-000001 --depth 3",
+ "research validate --strict --artifacts"
+]
+notes = """
+Fill in the templates before creation. Use IDs and revisions returned by the CLI.
+Specify the notebook directory with --root or work in its parent. Keep input documents
+and data outside the notebook. Local artifact paths are relative to the notebook parent.
+Creation writes the summary, protocol, pending results and artifact manifest together.
+Freeze requires a planned experiment. Fork the experiment to change the frozen design.
+Results and artifact writes check the revision of their own component.
+Read logs/week-0001.toml for the first seven active dates. Append a correction with
+research log correct LOG-000001 --text 'Corrected units' --reason 'Transcription error'.
+Preview a backfill using --dry-run. Use --reflow after reviewing the affected dates.
+"""
+version_control = "If using Git, track the authored records, imports and history. Exclude generated/ and .pending/ in the parent repository. Make backups when no writer is active."
+
+[operations]
+review = """
+The trust file is .config/research/trust.toml under the OS account's home directory
+from the password database. Keep it outside the notebook and source repository.
+Use mode 0600 and the owning account. The example below is inactive. Supply the
+canonical absolute notebook directory and project_uuid. Use an isolated operator
+account and protect that account from agent access. --actor is a provenance label.
+This implementation assumes cooperative local filesystem users. Anyone with the
+operator account's file access can change its policy. No cryptographic attestation
+or technical blinding is provided. Never put secrets or held-out observations in
+the notebook. Use opaque holdout IDs only.
+"""
+example_trust = '''
+root = "/absolute/path/to/research"
+project_uuid = "replace-with-project-uuid"
+operator = false
+policy_digests = []
+'''
+authorization = """
+Register a reviewed descriptor with research tool register --input verifier.toml --slug verifier.
+Run research run enqueue EXP-000001 --tool TOOL-verifier --dry-run --format toml.
+Review the exact plan, inputs, digests and limits. Serialize only result.scope as a
+standalone TOML document. The operator must set operator = true and list the reviewed
+policy_digest in policy_digests in their external file. Then run research approve
+TOOL-verifier --input scope.toml --reason 'Reviewed fixture inputs and limits'.
+The worker and queueing accounts also need that exact digest in their local policies,
+with operator = false. A project approval alone cannot run a tool. Grant only reviewed
+digests. Scopes default to a single job. Revoke with research revoke APR-000001
+--reason 'Review withdrawn'. A replay needs a fresh explicit approval. A finding check
+has its own scope from research finding reproduce FND-000001@1 --dry-run --format toml.
+The test walkthrough builds both scopes from the previews.
+"""
+queue = [
+ "research run enqueue EXP-000001 --tool TOOL-verifier --approval APR-000001 --request-id attempt-1",
+ "researchd --root ./research --check",
+ "researchd --root ./research --once",
+ "research job wait JOB-000001 --timeout-seconds 0",
+ "research job events JOB-000001",
+ "research run show RUN-000001"
+]
+service = """
+Manual jobs work with --once while recurring scheduling is disabled. For foreground
+scheduling, review an edit to PROJECT setting daemon_enabled to true. Create a disabled
+rule from templates/automations, then enable it explicitly as operator. Rules with
+placeholder pins or zero digests require replacement with reviewed values. Run
+researchd --root ./research --poll-seconds 5 under a restricted account. For a local
+supervisor, use this foreground command with an absolute root and executable. No
+service is installed automatically. Use research daemon pause, resume or stop --drain
+with --reason. A copied project needs separate local review.
+"""
+recovery = """
+Run research doctor and research scan. For reviewed external edits, use research
+scan --adopt --expect-digest DIGEST --reason 'Reviewed edits'. Check the scan again.
+Use research recover --dry-run to inspect a pending transaction. An operator can run
+research recover to publish known bytes. On RECOVERY_CONFLICT preserve the entire
+tree including .pending and reconcile it with a verified backup. Never discard
+unknown evidence. Use research reindex to rebuild disposable indexes.
+"""
+migration = """
+Use research migrate plan --from ./legacy --body-only > plan.toml outside the notebook.
+Review each Markdown section. Keep ambiguous sections in unresolved_items. To map a
+section, move its source and section into a mappings entry, add target_kind, target_key,
+a complete writable fields table, and provenance. Existing target IDs require exact
+base_revisions. Set reviewed_by, check the exact bytes with research migrate check
+--input plan.toml, then use research migrate apply --input plan.toml --expect-digest
+DIGEST as operator. Repeating the same bytes returns the original batch. Rollback
+restores existing editable records and marks new records withdrawn under
+extensions.migration. It refuses diverged targets. Original files remain untouched.
+"""
+
+[limitations]
+coverage = "The test report distinguishes parser checks from workflow coverage. Full behavioral conformance for all commands and all acceptance scenarios remains unverified."
+execution = "Only the built-in synthetic verifier, count and window-means adapters and test failure variants can execute. Arbitrary programs, network calls, external isolation, automatic process retries and general unknown-process reconciliation are unsupported. Unsupported executable plans are blocked. Built-ins run in-process, with bounded input checks and elapsed/output checks, without hard OS resource isolation."
+scheduling = "The scheduler supports local checks and pinned reproductions. Advanced catch-up, dependency ordering, event coalescing, cancellation during a synchronous built-in, and missed-range reporting are incomplete. Review proposals are drafts for human work."
+migration = "The importer inventories Markdown and supports a subset of editable record types. Cross-batch references, original experiment reconstruction, journal migration, and merges that retire a week are unsupported. No existing research data was imported."
+science = "Some nested schema, synthesis, provenance, novelty and evidence constraints require manual review. The supplied synthetic checks establish software behavior only. The archived Phase I CSV was not supplied or verified."
+storage = "Each invocation loads committed metadata and record history from disk. Large notebooks may be slow. Keep backups. Recovery and manual adoption cover cooperative writers, without protection against hostile users rewriting history."

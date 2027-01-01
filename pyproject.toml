@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "research-notebook-cli"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["tomlkit==0.15.3"]
+
+[project.scripts]
+research = "notebook_cli.main:main"
+researchd = "notebook_cli.main:daemon"
+
+[tool.setuptools]
+packages = ["notebook_cli"]
+[tool.setuptools.package-data]
+notebook_cli = ["*.toml"]

@@ -1,0 +1,33 @@
+title = "Research notebook agent protocol"
+discovery = ["research --format toml commands", "research --format toml schema list", "research --format toml brief", "research --format toml status"]
+read = """
+Check the process exit status, parse one TOML document, and require ok = true.
+Pass --cursor with unchanged filters until next_cursor disappears. Keep snapshot
+for --as-of reads. Resolve records using IDs. Read result.record.revision before
+editing. A successful --body-only export has no envelope. Never use error output
+as a record. Use research show ID@REV --body-only for the exact editable version.
+"""
+write = """
+Submit a full replacement on stdin using --input - and --expect-revision REV.
+Use --dry-run first. Check result.runnable and result.blockers. Choose one unique
+--request-id per intent and retain it for identical retries. On exit 5, compare
+revisions with research diff ID@OLD ID@NEW and review before issuing a new intent.
+Never manufacture an authority file or infer authorization from an actor name.
+Submit proposed changes to accepted interpretations for independent review.
+"""
+evidence = """
+Link specific evidence, units and locators. Preserve negative results and gaps.
+Use research finding reproduction for the authored recipe and research finding
+reproduce --dry-run to inspect execution requirements. A successful enqueue
+only records a request. Use job wait or job events and inspect the REP verdict
+separately. A disagreement is successful execution. A failed tool provides no
+scientific verdict. Never infer independence or novelty from execution alone.
+"""
+roles = [
+ "Proposer reads STATE and creates a direction or pending proposal.",
+ "Planner connects prior art and writes an experiment bundle and protocol.",
+ "Runner queues an approved frozen plan and records job and RUN IDs.",
+ "Evaluator reads pinned observations and records results with their units.",
+ "Critic reviews evidence, contradictions and claim-level replications.",
+ "Journal records questions, actions, failures, corrections and next steps."
+]

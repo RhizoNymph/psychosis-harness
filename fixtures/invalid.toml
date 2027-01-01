@@ -1,0 +1,4 @@
+title = "Reject managed fields"
+id = "DIR-000123"
+question = "Will the engine reject this?"
+hypothesis = "Yes"

@@ -1,0 +1,11 @@
+outcome = "inconclusive"
+runs = ["RUN-000001@3"]
+observations = ["Four synthetic rows passed the verifier."]
+interpretation = "The count does not identify the underlying mechanism."
+[[measurements]]
+name = "row_count"
+value = 4
+unit = "rows"
+method = "Enumerate the four built-in test records"
+run_refs = ["RUN-000001@3"]
+locator = "checks[0]"

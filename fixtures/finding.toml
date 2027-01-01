@@ -1,0 +1,47 @@
+title = "Fixture cardinality"
+classification = "unresolved"
+status = "supported"
+claim = "The scratch verifier enumerates four records."
+significance = "A deterministic test of evidence accounting."
+evidence_scope = "computational"
+confidence = "high"
+confidence_reason = "Exact enumeration."
+novelty_assessment = "pending"
+relationship_to_prior_work = "Synthetic test only."
+implications = "No scientific inference."
+[[evidence]]
+key = "sample"
+relation = "supports"
+experiment = "EXP-000001@4"
+runs = ["RUN-000001@3"]
+locator = "checks[0]"
+observation = "Four records."
+[reproduction]
+readiness = "ready"
+execution = "automated"
+method = "source-rerun"
+scope = "Count fixture records"
+experiments = ["EXP-000001@4"]
+source_runs = ["RUN-000001@3"]
+required_tools = ["TOOL-verifier@1"]
+limits = {wall_seconds=30, output_bytes=65536}
+[[reproduction.steps]]
+order = 1
+action = "Enumerate built-in records"
+operation = "evaluate"
+tool_ref = "TOOL-verifier@1"
+evidence_keys = ["sample"]
+outputs = ["row_count"]
+check = "Integer count"
+[[reproduction.expected]]
+key = "rows"
+metric = "row_count"
+unit = "rows"
+role = "claim"
+comparison = "equal"
+value = 4
+rationale = "Exact enumeration"
+[reproduction.criteria]
+success = "Four rows"
+failure = "Different count"
+inconclusive = "No valid measurement"

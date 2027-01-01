@@ -1,0 +1,1884 @@
+# Research notebook, command line and automation daemon
+# Implementation handoff. Read from top to bottom. Parse example bodies as separate TOML documents.
+
+[handoff]
+title = "An auditable research notebook for humans and autonomous researchers"
+version = "1.2.0"
+cli_spec = "CLI-SPEC.toml"
+status = "proposed"
+language = "Implementation language is open. Share the parser, validators, transaction engine, queries and job executor between the CLI and daemon."
+deliverable = """
+Build a local, file-first research system. A person should be able to follow a week of
+work by opening one file. An agent should be able to start from state.toml, recover
+the questions, see which evidence bears on them, run an approved check, and leave
+a trace that someone else can replay. A later reader must be able to tell what
+was known at each decision, including failed attempts and subsequent corrections.
+"""
+scope = """
+Deliver the complete record model, CLI, foreground daemon, validation, migration
+tooling, fixtures, tests and operator documentation. Read this file together with
+CLI-SPEC.toml at the same handoff version. Use its registry for the public interface.
+Do not implement a simulation framework, model provider, hosted service or web UI
+as a prerequisite. Keep automation useful offline.
+Do not populate the live notebook during implementation. Test on isolated copies.
+"""
+priority = "The TOML-only rule overrides earlier proposals for Markdown, YAML front matter, JSON records, SQLite indexes and saved HTML dashboards."
+conventions = """
+MUST and MUST NOT are acceptance requirements. SHOULD indicates a default with
+documented reasons for deviation. Examples are independent illustrative fixtures. Their dates,
+IDs and values do not backfill the actual project. No project delivery dates.
+"""
+
+[format]
+standard = "TOML 1.0-compatible UTF-8, LF, final newline, no duplicate keys"
+rule = """
+Every regular file managed under research/ MUST be TOML. The same applies to
+the specification, templates, schemas, generated indexes, migration maps, job
+state, daemon journals, test fixtures and human-facing documentation for this
+system. No sidecar Markdown, JSON, YAML, text logs, hidden databases or HTML.
+Use multiline TOML strings for human prose, arrays of tables for ordered items,
+and typed fields for facts, links, evidence and lifecycle state. Do not wrap
+whole Markdown documents in a string and call that migration. Comments may
+explain a field. Facts and decisions must survive a parser that discards comments.
+"""
+boundary = """
+Implementation source, binaries, process locks, volatile OS handles and external
+research artifacts are outside the notebook. Keep source code, papers, datasets,
+images, build products and raw scientific output in their native formats outside
+research/. Link them through TOML metadata. Never convert numerical data into
+prose or duplicate large binaries in TOML. Console output can be human-readable.
+Persistent views and machine output use TOML. A graph viewer may render in memory.
+"""
+values = """
+Dates are native local dates. Instants are native offset datetimes, written in UTC
+with Z for system events. Store the project IANA zone separately. Use finite numbers,
+explicit units and booleans. No null sentinel, NaN, Infinity, empty required strings
+or invented zero measurements. Omit absent optional fields. If an observation is
+undefined, store its reason. Keep file order legible and preserve comments and
+unaffected formatting on targeted edits. Untrusted content is data, never a command.
+"""
+
+[tree]
+root = "research/"
+layout = """
+research/
+  project.toml                         identity, timezone, schema and log policy
+  overview.toml                        human entry point and navigation
+  state.toml                           current working brief
+  principles.toml                      scientific and operational rules
+  logs/week-0001.toml                  up to seven distinct research dates
+  prior-art/literature/LIT-000001-<slug>.toml
+  prior-art/articles/ART-000001-<slug>.toml
+  prior-art/talks/TLK-000001-<slug>.toml
+  prior-art/interviews/INT-000001-<slug>.toml
+  prior-art/code/COD-000001-<slug>.toml
+  prior-art/datasets/DAT-000001-<slug>.toml
+  directions/DIR-000001-<slug>.toml    all statuses, including closed paths
+  experiments/EXP-000001/
+    experiment.toml                     question, design, mode and status
+    protocol.toml                       planned procedures and evaluation rules
+    freeze.toml                         immutable snapshot manifest once frozen
+    results.toml                        outcomes across attempts and interpretation
+    artifacts.toml                      pointers to data, code, figures and replay inputs
+    runs/RUN-000001.toml                 one attempt, including failures
+  findings/reproduced/FND-000001-<slug>.toml
+  findings/novel/FND-000002-<slug>.toml
+  findings/unresolved/FND-000003-<slug>.toml
+  replications/FND-000001/REP-000001.toml   one attempt against a pinned claim
+  decisions/DEC-000001-<slug>.toml
+  concepts/CON-000001-<slug>.toml
+  synthesis/current-theory.toml
+  synthesis/competing-theories.toml
+  synthesis/contradictions.toml
+  synthesis/unknowns.toml
+  schemas/<kind>.toml                   versioned validation contracts
+  templates/<kind>.toml                 editable starter documents
+  tools/<slug>.toml                     reviewed local tool descriptors
+  automations/AUT-000001-<slug>.toml    trigger, action and limits
+  approvals/APR-000001.toml             immutable authorization or revocation
+  jobs/JOB-000001.toml                   durable request and attempt history
+  proposals/PRP-000001-<slug>.toml      pending changes from agents or automation
+  history/<id>/<revision>.toml          immutable earlier versions of edited records
+  history/transactions/TXN-000001.toml  committed change sets
+  imports/<batch-id>.toml               migration evidence and mapping
+  generated/catalog.toml                disposable lookup and search data
+  generated/graph.toml                  disposable nodes and typed edges
+  generated/status.toml                 disposable daemon and freshness summary
+  .pending/<transaction-id>/             recoverable TOML transaction files only
+"""
+ownership = """
+Create the directories and singleton records on init. Create week files only
+when needed. For a new experiment create the four editable components together.
+The engine owns IDs, revision metadata, freezes, audit history and generated files.
+Singleton records start with clearly labeled empty-state prose and empty lists.
+Use schema_version 1 and revision 1 for all initial records. Initialization alone
+does not open a week. The first scientific mutation creates the first research day.
+The operator owns substantive text, policies and approvals. tools/ contains
+descriptors only. Keep CLI and daemon source in a separate implementation tree.
+"""
+git = """
+Work without Git. If the parent is versioned, recommend tracking the notebook,
+including history and reviewed policies, while excluding generated/ and .pending/
+via the parent repository. Do not initialize, commit, push or edit ignore rules
+automatically. Treat a copied or newly cloned project's execution trust as unset.
+"""
+
+[identity]
+record_keys = """
+Each authored entity has schema_version (integer, initially 1), kind, id, title,
+revision (positive integer), created_at, updated_at and created_by. All are required
+in stored records. The CLI supplies system fields on creation, accepts an optional
+slug and assigns a stable ID. Keep the title human-readable. File slug is a stable
+lowercase ASCII hint matching [a-z0-9]+(-[a-z0-9]+)*. Reject path fragments.
+Numbered IDs use the prefix from the tree and a project-wide counter per prefix,
+at least six decimal digits, monotonic under the writer lock. Never recycle IDs.
+Use week-0001.toml, week-0002.toml and so on with at least four digits. Address
+week files as WEEK-0001 etc. An entry's permanent LOG ID survives week regrouping.
+"""
+special_cases = """
+Singleton IDs are PROJECT, OVERVIEW, STATE, PRINCIPLES, THEORY, RIVALS, CONFLICTS,
+UNKNOWNS. Child components use EXP-000001.protocol, EXP-000001.results,
+EXP-000001.artifacts and EXP-000001.freeze. Runs have independent RUN IDs.
+Claim-level attempts have independent REP IDs. The parent directory uses the stable
+finding ID, even after moves. Artifact items have unique AST IDs. Days and log entries use DAY and LOG IDs.
+Configuration descriptors use TOOL-<slug>. Schemas, templates, nested items,
+generated files, transaction manifests and import maps have their own envelopes.
+Archive prior versions by ID and revision, recording their original paths.
+Use an immutable project UUID to scope every lookup, approval and job.
+"""
+references = """
+Store relationships as stable IDs. An optional @revision suffix pins a historical
+record, e.g. DIR-000004@2. CLI path input resolves to ID on write. Resolve nested
+log entries and artifacts through the containing revision. A move or category
+change preserves identity, history and inbound links. Show both resolved path
+and ID on demand. Enforce target type, uniqueness, existence, project boundary
+and revision existence. Resolve multi-record imports after allocating all IDs.
+"""
+validation = """
+Notation used below: ! means required, ? optional, [] ordered list, {} table,
+[{}] array of tables, | enum choice. Fields without a stated scalar type are
+strings. Document every implemented field in schemas/<kind>.toml with name,
+type, cardinality, enum, default, target kind, conditional constraints and
+human description. Include schemas for system files. Validate those schemas
+against a shipped metamodel. Reject unknown fields except under [extensions]
+namespaced by tool. Reject unsupported future schema versions for writes.
+Templates may omit generated metadata and must validate in draft mode.
+"""
+
+[records.project]
+fields = """
+project_uuid!, workspace_root! (relative location of artifact workspace, default '..'
+from research/), timezone!, week_policy! = 'seven-research-days', first_research_date?
+(local date), schema_version!, default_actor?, allowed_artifact_roots[]?,
+daemon_enabled! (bool, default false). Validate the project root and zone on init.
+The artifact workspace must be the project parent or a locally trusted directory. Only this root declaration may
+use a parent component. Resolve all artifact paths beneath the resulting root.
+"""
+rules = """
+Use America/Los_Angeles for this project unless explicitly configured otherwise.
+Set first_research_date on the first substantive entry. Any timezone or week policy
+change after logging begins requires a preview and explicit migration. Preserve
+already recorded local dates unless a reviewed correction specifically moves them.
+"""
+
+[records.overview]
+fields = "mission!, scope!, navigation[{label!, target!, purpose!}], getting_started!, conventions!, replay_instructions!, research_plan[{name!, question!, approach!, decisions[], exit_evidence[], directions[]}]"
+purpose = "Replace README-style navigation. Preserve the original five phases and conditional paths in structured plan entries. Link to state, principles, theory and active work."
+
+[records.state]
+fields = "objective!, knowledge_summary!, active_directions[], active_experiments[], important_findings[], uncertainties[], next_actions[{action!, reason!, refs[]}], blockers[], entry_points[], as_of_transaction?, reviewed_by?"
+rules = """
+Keep a short resumption brief. Derive live run and queue state from authoritative
+records when rendering. Report stale references and changes since as_of_transaction.
+Automations may propose updates. Never silently rewrite the accepted interpretation.
+"""
+
+[records.principles]
+fields = "rules[{key!, statement!, rationale!, enforcement! = validator|review|guidance, refs[]}]"
+defaults = [
+  "Distinguish exploratory work, reproduction and independent confirmation.",
+  "Freeze confirmatory hypotheses, evaluators, controls and stopping rules before access to held-out observations.",
+  "Preserve negative results, exclusions, failed runs, anomalies and later corrections.",
+  "Seek counterexamples, competing explanations and independent replication.",
+  "Identify every mechanism supplied by the model and what actually emerged.",
+  "Distinguish a simulated possibility, physical compatibility and evidence of historical occurrence.",
+  "Require a recorded prior-art assessment for a novelty claim.",
+  "Keep every reported result traceable to inputs, code, observations, analysis and replay instructions.",
+  "Keep search, confirmation and human review separate. Report uncertainty and unresolved cases."
+]
+
+[records.week]
+fields = """
+week_number! integer, start_date! date, timezone!, end_date? date, summary?,
+days[{id!, date! date, focus?, entries[{}]}]. days are ordered, unique and nonempty.
+Use [[days]] followed by one or more [[days.entries]] tables. No per-day files.
+"""
+entry = """
+id!, recorded_at! instant, actor!, event! = question|plan|work|observation|anomaly|
+interpretation|decision|failure|correction|summary|next|handoff, narrative!,
+occurred_at? instant, order! integer within day, questions[], actions[],
+observations[], interpretation?, uncertainties[], changed_beliefs[], next_steps[],
+refs[], corrects? LOG ID, reason?, retrospective? bool, provenance[], job_id?,
+request_id?. All optional arrays default empty. Explicitly distinguish observed facts
+from interpretation. Record evidence, alternatives and public rationale for decisions.
+Do not log private reasoning, credentials, secret paths or hidden prompts.
+"""
+calendar = """
+A research day is a distinct project-local date containing at least one substantive
+entry, including a failed experiment or a documented negative result. Week number
+equals 1 + floor((rank of that date in sorted unique research dates minus 1) / 7).
+No placeholder weekends, elapsed-time boundaries, Monday resets or midnight rotations.
+Every new distinct date after seven starts a new week. start_date equals the first
+date in that file. Set end_date to the seventh date when full. A full week can still
+receive later entries for existing days. Never split one local date across weeks.
+"""
+chronology = """
+Default date is the local date of occurred_at or the current instant. Reject conflicting
+dates and offsets unless explicitly imported with documented provenance. Use local dates
+and actual UTC instants across daylight-saving changes. Day order is the sequence of
+recording within the day. Preserve event offsets and offer a separate occurrence-time
+view. A retrospective date with unknown time omits occurred_at. Never invent precision.
+Append new entries. Correct an earlier one by adding an entry referencing its LOG ID,
+giving the reason, corrected content and evidence. Show the correction at both ends.
+"""
+history = """
+Backdating to a new earlier date can shift week boundaries. Normal append must preview
+the change and decline without explicit --reflow. Preview affected dates, week files
+and IDs. Under one transaction group all sorted DAYs into sevens, preserve every DAY
+and LOG ID, retain older week revisions and move date-linked summaries with their scope.
+If a week-level summary no longer matches, preserve it in history and mark it stale
+for human revision. A day removed by date correction must still be recoverable.
+An entry on an existing date never causes regrouping.
+"""
+coverage = """
+Log substantive work in the same transaction as its scientific change. Include the
+question or intent, action, outcome if known, actor and linked objects. Run start
+and terminal outcomes are separate entries, even across dates. Group an import or
+batch under one reviewed narrative if all affected IDs are linked. Include failures,
+abandoned approaches, unexpected observations, uncertainty and next opportunities.
+Allow multiple entries and an optional closing summary per day. Technical heartbeats,
+routine rescans, reads, retries without scientific output and daemon startup go only
+in operational status or job history. They must never create a research day.
+"""
+
+[[examples]]
+name = "One weekly document with two nonconsecutive research days"
+path = "research/logs/week-0001.toml"
+body = '''
+schema_version = 1
+kind = "week"
+id = "WEEK-0001"
+title = "Research week 1"
+revision = 2
+created_at = 2026-12-30T18:00:00Z
+updated_at = 2027-01-03T00:20:00Z
+created_by = "researcher"
+week_number = 1
+timezone = "America/Los_Angeles"
+start_date = 2026-12-30
+
+[[days]]
+id = "DAY-000001"
+date = 2026-12-30
+focus = "Separate apparent memory from turnover."
+
+[[days.entries]]
+id = "LOG-000001"
+recorded_at = 2026-12-30T18:00:00Z
+actor = "researcher"
+order = 1
+event = "question"
+narrative = """
+Can two mechanisms produce identical histories of counts?
+We will compare what stays in place with what is newly produced.
+"""
+questions = ["Which measurement can distinguish them?"]
+refs = ["DIR-000001"]
+
+[[days]]
+id = "DAY-000002"
+date = 2027-01-02
+
+[[days.entries]]
+id = "LOG-000002"
+recorded_at = 2027-01-03T00:20:00Z
+occurred_at = 2027-01-02T16:15:00-08:00
+actor = "agent:reviewer"
+order = 1
+event = "observation"
+narrative = "Both models produced the same expected counts in the toy example."
+observations = ["The count statistic did not distinguish the rules."]
+interpretation = "We need to measure the origin of newly produced items."
+next_steps = ["Check whether the simulator exposes item provenance."]
+refs = ["DIR-000001"]
+'''
+
+[records.prior_art]
+kind = "source"
+fields = """
+category! = literature|articles|talks|interviews|code|datasets, authors[],
+published? date, published_year? integer, venue?, doi?, url?, locator?,
+accessed? date, publication_status!, peer_review! = yes|no|unknown|inapplicable,
+access_level! = metadata|abstract|partial|full|unavailable, reviewed_parts[],
+claims[], methods?, assumptions[], limitations[], assessment?, verified_parts[],
+open_questions[], reproduction_status! = unattempted|in-progress|partial|matched|
+disagreed|inconclusive|inapplicable, related_sources[], refs[], license?,
+version?, commit?, checksum?, citation_locations[{locator!, description!}]
+"""
+rules = """
+At least one durable identifier, URL or local locator. Keep preprint and publication
+versions distinct and related. Warn on matching normalized DOI, repository plus
+commit, or URL plus version. Never silently merge. Code and data supporting a
+reproduction require a pinned release, commit or checksum, or an explicit gap.
+For talks and interviews record participants, publisher and relevant timestamps.
+For datasets include provenance, units, access and exclusions. Keep article claims
+distinct from verified observations. References carry pinpoint locations when known.
+Record inaccessible sources and how that limits verification.
+"""
+
+[records.direction]
+fields = """
+question!, hypothesis!, status!, motivation?, priority? = low|normal|high|critical,
+alternatives[], followups[], findings[], prior_art[], related[], blockers[],
+remaining_questions[], decision_refs[], superseded_by?, closure_reason?,
+assessment? {evidence?, importance?, tractability?, information_gain?, rationale?}
+"""
+statuses = ["proposed","active","blocked","partially-resolved","resolved","inconclusive","deprioritized","abandoned","superseded"]
+rules = """
+Keep every path, including closed ones. findings points to FND records, followups
+to child DIR records, alternatives to competing DIR records, prior_art to sources.
+Derive parents, inbound findings links and experiments. Do not require mirrored edits.
+An open question can use a clearly labeled working hypothesis. A blocked direction
+needs a blocker. Closing or reopening requires rationale and a decision or log link.
+A superseded direction must point at its replacement. Reject self links, duplicate
+edges and cycles in followups or supersession. Allow convergent paths, multiple
+parents and reciprocal conceptual relationships. The open view defaults to proposed,
+active, blocked and partially-resolved. Include all statuses with --all.
+"""
+
+[[examples]]
+name = "Direction on disk. Links are illustrative targets in the fixture workspace."
+path = "research/directions/DIR-000001-regenerative-memory.toml"
+body = '''
+schema_version = 1
+kind = "direction"
+id = "DIR-000001"
+revision = 1
+created_at = 2026-12-30T18:00:00Z
+updated_at = 2026-12-30T18:00:00Z
+created_by = "researcher"
+title = "Regenerative chemical memory"
+question = "Can a compartment regenerate a difference after its original contents have gone?"
+hypothesis = "Composition-dependent production retains some information about the founder."
+status = "active"
+priority = "high"
+followups = ["DIR-000002"]
+findings = ["FND-000001"]
+prior_art = ["LIT-000001", "COD-000001"]
+remaining_questions = ["Does the difference affect reproductive success?"]
+
+[assessment]
+evidence = "limited"
+importance = "high"
+tractability = "high"
+rationale = "The existing simulator can track turnover."
+'''
+
+[records.experiment]
+fields = """
+mode! = exploratory|confirmatory|reproduction, status!, directions[]!, question!,
+hypothesis!, rationale!, alternatives[], prior_art[], depends_on[], derived_from?,
+independent_variables[], dependent_variables[], controls[], assumptions[],
+independent_unit?, owner!, review_refs[], design_version! integer, notes?
+"""
+statuses = ["draft","planned","frozen","running","analyzing","completed","inconclusive","invalidated","abandoned"]
+rules = """
+The summary record links to its component files by the conventional experiment ID.
+Experiment creation takes a TOML bundle with [experiment], [protocol] and optional
+[artifacts] tables. The engine splits it into files and creates results.toml with
+outcome pending. Each component starts at revision 1. The summary starts as draft
+or planned. Use the summary revision when freezing, and lock and fingerprint all
+components. The lifecycle moves draft -> planned -> frozen -> running -> analyzing
+-> completed or inconclusive. A failed attempt does not close an experiment by
+itself. Allow additional authorized runs under the same freeze during analysis.
+Record abandonment or invalidation with reasons. Replays of a completed study
+append new run evidence without editing the original conclusion. On results record,
+--expect-revision checks the results component. A run finishing updates its RUN
+record and summary status only. Do not mutate the results draft until explicitly
+recorded. Do not attach new outputs to the frozen input manifest.
+Draft components may be incomplete. A planned experiment needs at least one direction,
+a protocol, variables or explicit qualitative design, controls and stopping rules.
+Reproductions require a source, version, target figure or claim, expected metric,
+agreement criterion, tolerance justification and gaps. Store quantitative matching
+separately from directional agreement. Record how the supplied mechanisms differ
+from our implementation. Never upgrade an exploration into a confirmation in place.
+Create a new derived experiment with fresh reserved evidence.
+"""
+
+[records.protocol]
+fields = """
+design!, procedure[{step! integer, action!, expected?, check?}], inputs[],
+parameters{}, conditions[], randomization?, seeds[] integers or seed_plan?,
+sample_size? integer, precision_goal?, controls[], baselines[], interventions[],
+measurement_rules!, outcomes[{metric!, unit!, estimator!, population!, timing!}],
+support_criterion!, falsification_criterion!, inconclusive_criterion!, exclusions[],
+uncertainty_method!, multiple_testing?, stopping_rule!, resource_limits{},
+implementation_refs[], evaluator_ref?, environment?, heldout_ids[], blind_plan?,
+target_claim?, target_location?, tolerance?, tolerance_reason?, assumptions[]
+"""
+freeze = """
+Freeze writes an immutable manifest of design revision, protocol revision, source
+and artifact versions, SHA-256 of exact inputs and evaluator, allowed parameters,
+seeds or reproducible seed derivation, holdout reservations and limits. Include a
+creation instant, actor and transaction ID. Freeze required before managed execution
+for every mode. Before confirmation require independent unit, primary outcome,
+alternative explanations, precision/sample rule, held-out set and fixed evaluation.
+Holdout reservations are opaque IDs in the public notebook. Keep private values and
+unblinding material in a separately controlled location. Do not claim technical
+blinding when proposer and evaluator have identical file access.
+"""
+changes = """
+After freeze, lifecycle fields may advance. No changes to the frozen design,
+protocol, scoring or input set. Verify pins before starting. Fork a new experiment
+for a change and record the reason. Preserve deviations, failed attempts and invalid
+results. An import cannot retroactively certify preregistration. Label historical
+work as retrospective and explicitly record which evidence of prior freezing exists.
+"""
+
+[records.run]
+fields = """
+experiment!, freeze_ref!, attempt! integer, status!, job_id?, replay_of?, tool_ref!,
+started_at? instant, finished_at? instant, seed_refs[], argv[], cwd?, parameters{},
+environment{}, resource_limits{}, usage{}, input_artifacts[], output_artifacts[],
+exit_code? integer, checks[{name!, passed! bool, value?, detail?}], failure?,
+deviations[], excluded? bool, exclusion_reason?, recovery?, reviewer?
+"""
+statuses = ["queued","running","succeeded","failed","cancelled","interrupted","unknown"]
+rules = """
+One RUN ID per actual attempt. Preserve retries, failures and raw evidence. Pin the
+effective command, environment allowlist, dependencies and tool version. Redact
+secrets before writing. Success requires declared exit semantics and output checks.
+Scientific support is evaluated separately. A replay always creates a linked run
+in a new output location. Imported attempts may omit unavailable execution fields
+only with retrospective = true and missing_fields[] explaining gaps.
+"""
+
+[records.artifacts]
+fields = """
+items[{id!, role! = code|config|input|data|figure|report|environment|output|other,
+description!, path? or uri?, sha256?, version?, bytes? integer, media_type?,
+producer_run?, origin?, access!, units?, missing_reason?, replay_hint?}]
+"""
+rules = """
+Use workspace-relative POSIX paths for local artifacts. Reject traversal, symlink
+escapes and writes outside a dedicated output directory. A remote URI is a citation,
+never automatic permission to fetch. Check SHA-256 of local evidence before freezing,
+running or confirming an integrity check. Preserve historical fingerprints on change.
+Unrecoverable inputs or unavailable remote versions must be visible limitations.
+Store replay instructions as a descriptor ID and typed arguments. Never execute
+arbitrary text from research notes. Large CSV, PNG and source files stay external.
+"""
+
+[records.results]
+fields = """
+outcome! = pending|reproduced|partially-reproduced|supported|refuted|null|inconclusive|
+numerical-failure|implementation-error|invalid-design|unexpected|mixed,
+runs[], observations[], measurements[{name!, value? number, missing_reason?,
+unit!, denominator?, n? integer, uncertainty?, lower? number, upper? number,
+method!, run_refs[], artifact_refs[], locator?}], checks[], exclusions[],
+comparison_to_prediction?, discrepancies[], interpretation?, anomalies[],
+alternative_explanations[], limitations[], failures[], followups[], review_refs[]
+"""
+rules = """
+Record a primary outcome and additional outcomes[] as needed. Do not coerce a failed
+run into evidence against a hypothesis. Keep nulls, conflicts, unresolved surprises
+and missing observations distinct. Require the relevant run and artifact links
+before declaring a result complete, or explicit retrospective evidence gaps.
+Store undefined observations with missing_reason instead of a numeric value.
+Each anomaly may link to a new direction without forcing a finding.
+"""
+
+[records.finding]
+fields = """
+classification! = reproduced|candidate-novel|novel|unresolved,
+status! = draft|supported|contested|refuted|withdrawn|superseded,
+claim!, significance!, evidence_scope! = computational|mathematical|physical|
+historical|mixed, confidence! = low|moderate|high, confidence_reason!,
+novelty_assessment! = pending|searched|prior-match|reviewed, novelty_search?,
+reproduction! {} (see records.finding.reproduction), prior_art[],
+evidence[{key!, relation! = supports|contradicts|qualifies, experiment!, runs[],
+artifacts[], locator!, observation!, uncertainty?, independence?, limitations[]}],
+mechanism?, alternatives[], limitations[], contradictions[], falsifiers[],
+relationship_to_prior_work!, implications!,
+open_questions[], decision_refs[], superseded_by?, review_refs[]
+"""
+rules = """
+One bounded claim per file. Record corroborating and contradictory evidence separately.
+Require at least one supporting evidence row for supported claims. Resolve the
+experiment, specific observations, data locations and runs. A finding may span
+several experiments. An experiment may support several findings. Derive both
+reverse lists and direction backlinks. Unresolved work can carry open evidence gaps.
+Do not equate rerunning a source, reanalyzing its outputs and independent replication.
+"""
+prior_work_comparison = """
+The comparison with prior work and the procedure for checking our own finding
+answer different questions. Require the latter for every classification.
+For reproduced/ require classification reproduced, linked prior-art record(s),
+the exact reference claim or panel, original assumptions, method = source-rerun|
+data-reanalysis|independent-implementation, agreement = quantitative|directional|
+partial, tolerance or explanation, comparison, deviations and replay instructions.
+Include code and dataset IDs where available. A single unchanged replay is not an
+independent replication. An unresolved discrepancy belongs in unresolved/.
+"""
+novelty = """
+novel/ holds candidate-novel and reviewed novel claims. Show the candidate label
+in every view. Only an explicit recorded human review may mark novel. Require
+search question, queries, searched collections, dates, closest sources, differences,
+search limits and a decision reference. A failed search alone is insufficient.
+unresolved/ holds ambiguous, inconsistent or incomplete evidence. Reclassification
+moves one record atomically, retains ID, leaves an audit entry and preserves prior
+versions. Keep refuted and withdrawn findings available in history and search.
+"""
+
+[records.finding.reproduction]
+purpose = """
+Every finding owns a [reproduction] table. It answers which evidence to use, what
+to do with it and what observation would reproduce this precise claim. The table
+travels with the finding across classification changes. An experiment protocol
+can supply a step, but a link to the experiment alone is insufficient. Two findings
+from one experiment may use different slices, calculations and success criteria.
+A single finding can require observations from multiple experiments.
+"""
+fields = """
+readiness! = ready|incomplete|unavailable, method! = data-reanalysis|source-rerun|
+independent-implementation|manual-inspection, execution! = automated|manual,
+scope!, prerequisites[], experiments[], source_runs[], required_artifacts[],
+required_tools[], environment?, limitations[], gaps[], steps[{}], expected[{}],
+criteria{}, limits{}, legacy_notes?
+"""
+validation = """
+Require readiness, method, execution and scope in every classification. A ready
+recipe must have at least one ordered step, at least one claim check, success,
+failure and inconclusive criteria, and resolvable evidence. Name the exact dataset
+slice, unit, statistic, independent unit and uncertainty rule where applicable.
+Use stable evidence keys unique within the finding. Each step cites one or more
+keys from [[evidence]] or preceding step numbers. Each input and expected result
+must trace to the finding's evidence. Require the step dependency graph to terminate
+in cited evidence. Reference experiments, runs, tools and artifacts by ID, using
+revision pins for ready plans. Resolve AST revisions through the artifact manifest.
+Require an artifact hash for each local input and a source version or pinpoint
+citation for manual inspection. A ready manual plan needs no executable.
+"""
+gaps = """
+Incomplete means details are missing. Unavailable means known prerequisites
+cannot be obtained. Both require actionable gaps and prevent automatic execution.
+A draft or imported finding may preserve partial steps and legacy_notes. Do not
+fabricate expected values or treat a generic protocol link as a ready procedure.
+Require a ready recipe and a reviewed match on that revision before showing the
+claim as successfully reproduced by this system. Classification reproduced describes
+the original comparison with prior art and is independent of this later check. Flag
+existing records whose data later become inaccessible without changing earlier
+judgments. A ready recipe describes capability, never proof of a successful run.
+"""
+steps = """
+[[reproduction.steps]] has order! (contiguous positive integer starting at 1),
+action! (human instruction), evidence_keys[], after[] (earlier step numbers),
+operation! = inspect|analyze|replay|evaluate|manual, tool_ref?, parameters{},
+inputs[], outputs[], check!, protocol_ref?, run_ref?. Outputs have unique names
+within the recipe. Inputs name pinned artifacts or earlier outputs. Declare
+required_tools and reference a listed tool in every automated step. Use only
+bounded, schema-validated parameters. No eval, shell fragments, or parsing prose
+into executable actions. Replay steps use an existing frozen experiment and name
+the relevant outputs. Run only the steps required to test this claim. If any step
+requires human judgment, use execution manual and return a checklist.
+"""
+checks = """
+[[reproduction.expected]] has key!, metric! (named step output), unit!,
+role! = claim|diagnostic, comparison! = equal|absolute|range|greater-than|
+less-than|review, value?, other_metric?, absolute_tolerance?, lower?, upper?,
+rationale!. Keys must be unique. equal tests typed equality. absolute requires
+a finite numeric target and nonnegative tolerance in the same unit and uses
+abs(observed - value) <= absolute_tolerance. range is inclusive with finite
+ordered endpoints. Strict inequalities compare against exactly one of value or
+other_metric with matching units. No rounding before comparisons. Reject unknown
+metrics, invalid operands and incompatible units. review is manual only and needs
+a written rubric and reviewer rationale. For stochastic studies predeclare the
+replicate unit, aggregation, sample size, bounds and seed policy. Expose derived
+statistics as typed tool outputs. Do not compare individual stochastic trajectories
+to one exact target unless the claim is deterministic replay.
+"""
+verdict = """
+[reproduction.criteria] contains success!, failure!, inconclusive! in plain language
+consistent with the typed checks. First verify input identity, required columns,
+coverage, finite values, declared units and step checks. Failure of a prerequisite
+or an invalid observation yields inconclusive with reasons. Tool errors, cancellation
+and missing data are never scientific disagreements. On a complete valid evaluation,
+all claim checks passing yields matched. Any failed claim check yields disagreed.
+A diagnostic miss raises a visible warning without overriding a valid claim verdict.
+A malformed or missing diagnostic is reported separately unless also required for
+claim validity. Retain every actual value, threshold, difference and check outcome.
+Review may contest an interpretation, never rewrite the recorded comparison.
+"""
+binding = """
+Freeze a reproduction request separately from the upstream experiment. Bind the
+finding ID and revision, exact claim, reproduction table, cited evidence, resolved
+input revisions and hashes, tools, evaluation logic, seeds, environment and limits.
+Use a deterministic SHA-256 over an ordered, versioned manifest of length-delimited
+field names and values including exact pinned document digests. Exclude volatile
+timestamps, allocated attempt IDs and scratch paths. Print the digest at preview
+and return it in machine mode. Recheck at dispatch and before accepting results.
+A plan edit creates a new finding revision and needs fresh approval. Never tune
+tolerances on a failed attempt and apply the new criteria retroactively.
+"""
+
+[records.replication]
+fields = """
+finding! (FND-ID@revision), plan_digest!, method!, origin! = cli|automation|external,
+execution_status! = queued|running|succeeded|failed|cancelled|interrupted|unknown,
+verdict! = pending|matched|disagreed|inconclusive, actor!, job_id?, attempt? integer,
+retry_of?, approval_ref?, started_at? instant, ended_at? instant, manifest! {},
+source_runs[], run_refs[], artifact_refs[], step_results[{order! integer, status!,
+inputs[], outputs[], checks[], notes?}], comparisons[{key!, role!, metric!, unit!,
+expected! {}, observed?, delta? number, outcome! = pass|fail|missing|invalid,
+reason?}], limitations[], discrepancies[], error?, independence_claim?, provenance[],
+review_refs[]
+"""
+semantics = """
+Use one globally unique REP ID per claim-level attempt. An automated request creates
+one job and a queued REP atomically. Recording external or manual work creates a
+terminal REP without launching a job. Preserve submitted evidence and its provenance. A REP may reference multiple experiment RUNs, or zero
+new RUNs when checking existing observations. A new simulation always uses the
+ordinary experiment freeze, RUN and resource rules. A reanalysis uses the job's
+pinned tools and separate output directory. Link newly produced evidence by hash
+and locator in the attempt manifest or its RUN artifact records. Do not modify
+the original experiment, accepted finding, raw inputs or earlier attempt outputs.
+"""
+history = """
+Append status transitions with committed timestamps. Once terminal, preserve the
+attempt unchanged. Link subsequent independent reviews or corrections via DEC
+records pointing at the REP. Queue retries and reruns as new REP IDs with retry_of
+and a new output location. Record the new attempt number within the job and preserve the
+prior attempt's job, sequence and occurrence through retry_of. Preserve all successes, disagreements, nulls, failures and withdrawals.
+A preflight rejection before enqueue returns blockers and creates no attempt.
+Reconcile unknown execution before retry. Do not let a late worker replace a result.
+"""
+independence = """
+Independent implementation describes a method. Independence of evidence requires
+explicit review of who did the work, code and data reuse, sampling overlap, conflicts
+and which independence claim the evidence warrants. Derive independent_replications
+as a read-only count of distinct reviewed independent matching evidence groups for
+the selected finding revision. Each accepting DEC supplies an independence_group
+and rationale. Deduplicate retries and shared evidence. Do not count pending reviews,
+same-code replays, reanalysis of the same data, rejected claims or historical
+revisions automatically. Show independent disagreements and failed attempts beside
+the count. Preserve earlier counts in as-of views. Reproducibility summaries are
+derived from readiness, attempts and reviews, never a manually edited tally.
+"""
+
+[[examples]]
+name = "Body accepted by finding create. Common metadata is supplied by the CLI."
+path = "research/findings/reproduced/FND-000001-growth-ordering.toml"
+body = '''
+title = "Ordering of division counts in archived trajectories"
+classification = "reproduced"
+status = "supported"
+claim = "The archived easier-fixation condition has more divisions in the selected window."
+significance = "Checks a model comparison against stored observations."
+evidence_scope = "computational"
+confidence = "moderate"
+confidence_reason = "The analysis uses the original stored trajectories."
+novelty_assessment = "prior-match"
+method = "data-reanalysis"
+agreement = "directional"
+prior_art = ["LIT-000002", "COD-000002", "DAT-000001"]
+target_location = "Figure 2A"
+assumptions = ["Stored trajectories are the analysis population."]
+comparison = "The direction agrees in the selected 50-step window."
+tolerance_reason = "This tests ordering only."
+deviations = ["The window is labeled by its end step."]
+limitations = ["This check does not regenerate the MATLAB trajectories."]
+falsifiers = ["Recomputation on the same window reverses the ordering."]
+relationship_to_prior_work = "Checks a previously published ordering."
+implications = "The conclusion is conditional on the model."
+
+[[evidence]]
+key = "window"
+relation = "supports"
+experiment = "EXP-000002@4"
+runs = ["RUN-000002@3"]
+artifacts = ["AST-000002@1"]
+locator = "phase1/results/plos_reps.csv, ending8000"
+observation = "The mean is higher for easier fixation."
+
+[reproduction]
+readiness = "ready"
+method = "data-reanalysis"
+execution = "automated"
+scope = "Verify the ordering from stored per-trajectory counts, without rerunning MATLAB."
+experiments = ["EXP-000002@4"]
+source_runs = ["RUN-000002@3"]
+required_artifacts = ["AST-000002@1"]
+required_tools = ["TOOL-window-means@1"]
+prerequisites = ["Use the archived 50-step sums ending at 8000, one row per condition and replicate."]
+environment = "Offline, read-only CSV input. Arithmetic means across stored trajectories."
+limitations = ["This does not independently regenerate the simulator or the archived windows."]
+
+[reproduction.limits]
+wall_seconds = 30
+output_bytes = 65536
+
+[[reproduction.steps]]
+order = 1
+action = "Verify the pinned CSV and select ending8000 for each distinct condition and replicate."
+operation = "inspect"
+tool_ref = "TOOL-window-means@1"
+evidence_keys = ["window"]
+inputs = ["AST-000002@1"]
+outputs = ["window_rows"]
+parameters = { task = "select", column = "ending8000", fixation_n = 72, templating_n = 97 }
+check = "Require 72 fixation and 97 templating rows, no duplicates, other groups, missing or nonfinite values."
+
+[[reproduction.steps]]
+order = 2
+action = "Group by condition. Compute the unweighted arithmetic mean of each group's counts."
+operation = "analyze"
+tool_ref = "TOOL-window-means@1"
+after = [1]
+inputs = ["window_rows"]
+outputs = ["fixation_mean", "templating_mean"]
+parameters = { task = "means", group_by = "condition" }
+check = "Produce both finite means in divisions per population per 50 steps."
+
+[[reproduction.expected]]
+key = "ordering"
+metric = "fixation_mean"
+role = "claim"
+comparison = "greater-than"
+other_metric = "templating_mean"
+unit = "divisions per population per 50 steps"
+rationale = "The finding asserts an ordering."
+
+[[reproduction.expected]]
+key = "fixation-reference"
+metric = "fixation_mean"
+role = "diagnostic"
+comparison = "absolute"
+value = 164.72
+absolute_tolerance = 0.01
+unit = "divisions per population per 50 steps"
+rationale = "Check agreement with the rounded archived summary."
+
+[[reproduction.expected]]
+key = "templating-reference"
+metric = "templating_mean"
+role = "diagnostic"
+comparison = "absolute"
+value = 7.29
+absolute_tolerance = 0.01
+unit = "divisions per population per 50 steps"
+rationale = "Check agreement with the rounded archived summary."
+
+[reproduction.criteria]
+success = "Both groups are valid and the fixation mean is strictly larger."
+failure = "Both groups are valid and the fixation mean is equal to or below the templating mean."
+inconclusive = "The input, cohort checks or required measurements cannot be verified."
+'''
+
+[records.decision]
+fields = """
+context!, trigger!, choices[{option!, benefits[], costs[], evidence[]}],
+chosen!, rationale!, assumptions[], evidence[], rejected_alternatives[],
+consequences[], revisit_if[], refs[], supersedes?, status! = proposed|accepted|
+rejected|revisited|superseded, decided_by?, decided_at? instant, replication_ref?,
+independence? = independent|shared|unverified, independence_group?
+"""
+rules = "Pin evidence revisions at acceptance. Preserve what was known then. Revisit through a new decision linked to the original. Show when a premise is contradicted or withdrawn."
+
+[records.concept]
+fields = """
+definition!, operational_definitions[{context!, measure!, units?, threshold?,
+limitations[], refs[]}], aliases[], distinctions[], examples[], counterexamples[],
+contested_points[], related[], prior_art[], revisions_reason?
+"""
+rules = "Keep separate entries for heredity, individuality, chemical memory and cumulative evolution when populated. Link experiments to the exact definition revision they used. Distinguish a detector hit, exact copying and takeover."
+
+[records.synthesis]
+common = "summary!, as_of_transaction?, reviewed_by?, evidence[], limitations[], next_tests[]. Preserve prior revisions and show which cited evidence has changed."
+current_theory = """
+Ordered transitions[{from!, to!, mechanism!, status! = open|conditional|supported|
+contested|refuted, scope!, assumptions[], supporting[], contradicting[], missing[],
+predictions[], directions[]}]. Explain what one stage must supply to the next.
+No automatic promotion from model evidence to a physical or historical claim.
+"""
+competing_theories = "theories[{name!, account!, assumptions[], predictions[], discriminating_tests[], strengths[], weaknesses[], evidence[], directions[]}]"
+contradictions = "items[{question!, conflicting_refs[]!, incompatibility!, possible_resolutions[], test?, status!, decision?}]. Keep resolved conflicts visible."
+unknowns = "items[{gap!, why_it_matters!, missing_measurement?, constraints[], directions[], dependencies[], resolution_criteria!, status!}]"
+
+[graph]
+rules = """
+Use typed links. Source fields include directions.followups, directions.findings,
+directions.prior_art, experiments.directions, experiments.depends_on, runs.experiment,
+findings.evidence, findings.prior_art, findings.reproduction, replications.finding,
+replications.run_refs, decisions.evidence, concepts.related,
+synthesis transitions and log refs. Materialize inverse edges only in generated
+views. Include nodes for sources, concepts, log entries, experiments, runs, artifacts,
+decisions, proposals, findings, their REP attempts and directions. Preserve support versus contradiction.
+Normalize each edge to from, relation, to, source_field and optional pinned revision.
+A source link to prior work is distinct from evidence independently verifying it.
+"""
+queries = """
+Show upstream questions, downstream followups, untested branches, blocked paths,
+rejected choices, conflicting findings, sources without reproductions and missing
+evidence. Support a shortest explanation path with an explicit direction option.
+Cycle-check ancestry, dependency, derivation and supersession separately.
+Walks over other links use a visited set. Backlinks must survive renames and moves.
+"""
+
+
+[cli]
+contract = """
+CLI-SPEC.toml is normative for command paths, aliases, flags, argument types, input
+bodies, results, errors and exit codes for both binaries. Its [[command]] entries
+and [aliases] replace the abbreviated syntax lists in this section as the source
+for dispatch, help, completion and conformance tests. The lists below are selected
+synopses for orientation. Apply the record, workflow, trust and transaction rules
+in this file to every entry point. Neither generic commands nor aliases bypass them.
+Fail the contract tests on an unresolved discrepancy between the two specifications.
+"""
+binary = "research"
+daemon_binary = "researchd"
+usage = "research [global-options] <command> [subcommand] [arguments]"
+global_options = """
+Flag availability follows CLI-SPEC.toml. --root PATH names the notebook directory.
+Search the working directory and its ancestors and their research/ children. Never
+fall back when a root is explicit. --actor NAME identifies the writer and defaults
+to the configured project actor or the local account.
+--format human|toml, --quiet, --no-color, --dry-run, --request-id KEY,
+--expect-revision N, --as-of TXN-ID, --reason TEXT and --help. Use --input FILE
+or --input - for a TOML document. Never prompt on noninteractive stdin.
+An actor string describes provenance. It does not confer execution trust.
+"""
+output = """
+Human output should fit a terminal. Machine mode emits exactly one parseable TOML
+document on stdout, even on failure. Send diagnostics and progress to stderr.
+Include ok (bool), command, project_uuid when known, changed (bool), optional
+transaction, changed_paths[] on commit, warnings[], and [result], [[items]] or
+[[errors]]. Successful --body-only exports omit the envelope. Each error has
+code, message, path or record ID when known, field, line and column if available,
+and a recovery suggestion. Use native datetimes and numbers. Omit missing fields.
+Use --limit and --cursor for pages. --since is an exclusive transaction boundary.
+Stable sort by ID unless the query defines chronology, relevance or another order.
+"""
+exit_codes = """
+0 success including empty list or idempotent replay. 2 usage or TOML syntax.
+3 missing record or project. 4 schema, graph or scientific invariant violation.
+5 stale revision, lock timeout or conflicting request. 6 trust or policy denial.
+7 I/O or unrecovered transaction. 8 unsuccessful job wait, timeout or synchronous job failure.
+9 unsupported schema. Enqueue success means the job is persisted, not completed.
+"""
+writes = """
+A dry run must parse and validate affected records, predict paths, warnings, graph
+effects and required reviews without changing data, reserving IDs, queuing work or
+executing a tool. Real writes revalidate under lock. Require expected revision for
+noninteractive edits of existing mutable records. Append operations can serialize
+without an expected revision. An operation changing an existing parent such as
+followup or link checks that parent's revision. New draft creation, enqueue and
+unconditional append do not require a revision. Privileged commands validate the
+exact target revision carried by their reviewed input. An explicit specialized
+operation such as freeze may supply its action name as the transition reason.
+Existing records change revision once per transaction regardless of field count. Reusing a client request ID with identical normalized
+inputs returns the originally committed result. A changed payload with the same ID
+is a conflict. Require a reason for transitions, corrections, approval and overrides.
+No destructive delete command in v1. Retire or supersede with a linked explanation.
+"""
+common_commands = """
+research help [COMMAND ...] | version | commands [PREFIX]
+research init --root PATH --name NAME --timezone ZONE
+research schema list | schema show NAME | template NAME [--body-only]
+research create KIND --input FILE [--slug SLUG]
+research show ID[@REV] [--links] | show ID[@REV] --body-only
+research list KIND [--status STATUS] [--limit N] | list KIND --all [--limit N]
+research edit ID --input FILE --expect-revision N
+research transition ID STATUS --reason TEXT --expect-revision N
+research history ID | diff ID@REV ID@REV | changes --since TXN-ID
+research validate [ID] [--strict] [--artifacts] | doctor | recover [--dry-run]
+research scan [--adopt --reason TEXT --expect-digest HEX] | reindex | search TEXT [--kind KIND] [--limit N]
+research graph [--relation REL]
+research graph ID [--depth N] [--relation REL] [--direction in|out|both]
+research path FROM TO [--direction in|out|both] | backlinks ID
+research brief | status | gaps | conflicts | stale
+research migrate plan --from PATH [--body-only] | migrate check --input PLAN
+research migrate apply --input PLAN --expect-digest HEX
+research migrate rollback BATCH --reason TEXT --expect-digest HEX
+"""
+common_semantics = """
+init refuses a nonempty unrelated directory. Repeating an identical init is a no-op.
+create accepts an authored body and supplies metadata. edit replaces the authored
+body, retaining managed keys and rejecting changes to immutable fields. Show schemas
+and templates with examples. Support direct record nouns as aliases for create, list,
+show, edit and transition, e.g. research direction create --input -.
+Use specialized commands for logs, runs, privileged records and frozen state.
+status reports notebook health, daemon, active research and queue counts. brief
+reads the accepted state, next opportunities, current theory and relevant changes.
+gaps includes underdetermined questions and missing inputs. conflicts and stale
+surface conflicting claims, changed dependencies, invalidated assumptions and reviews.
+doctor is read-only. recover completes safe interrupted writes. scan detects external
+edits. Explicit adoption imports a validated diff with provenance and prior revision.
+--as-of reconstructs a consistent committed view, not file modification times.
+"""
+log_commands = """
+research log add --input FILE [--date YYYY-MM-DD] [--reflow]
+research log add --date YYYY-MM-DD --event EVENT --text TEXT [--ref ID ...]
+research log correct LOG-ID --reason TEXT --text TEXT [--date YYYY-MM-DD]
+research log move-day DAY-ID --date YYYY-MM-DD --reflow --reason TEXT --expect-revision N [--input PLAN]
+research log day YYYY-MM-DD | log week N | log today | log list [--from DATE] [--to DATE]
+research log timeline [--ref ID] [--order recorded|occurred] [--since TXN-ID]
+research log summarize --week N --input FILE --expect-revision N
+"""
+log_semantics = """
+All log add forms accept optional --date, --reflow, --ref and --request-id.
+The CLI assigns LOG ID, order, actual recorded_at and actor. Explicit --date
+without --occurred-at records a date-only event. Accept --occurred-at OFFSET_DATETIME
+or an equivalent field in the input. If both are omitted, use the current instant. A correction is a new
+entry referring to the earlier entry. A move-day is an audited date repair with
+explicit reflow. Refuse an ambiguous merge into an existing date without a reviewed
+merge plan. When occurrence time is missing, preserve recorded order and mark
+uncertainty. Reading an empty date returns an empty view without creating a day.
+"""
+research_commands = """
+research direction open [--all] | direction tree DIR-ID
+research direction followup DIR-ID --input FILE --expect-revision N
+research link FROM REL TO --expect-revision N
+research unlink FROM REL TO --expect-revision N --reason TEXT
+research source lookup IDENTIFIER | source duplicates | source verify ID --input FILE --expect-revision N
+research experiment create --input FILE | experiment freeze ID --expect-revision N
+research experiment fork ID --mode MODE --reason TEXT | experiment compare ID ID
+research run enqueue EXP-ID --tool TOOL-ID [--approval APR-ID] [--input FILE]
+research run show RUN-ID | run compare RUN-ID RUN-ID
+research run replay RUN-ID --dry-run | run replay RUN-ID --approval APR-ID
+research artifact register EXP-ID --input FILE --expect-revision N | artifact verify AST-ID
+research results record EXP-ID --input FILE --expect-revision N
+research finding review ID --input FILE --reason TEXT --expect-revision N
+research finding classify ID CLASS --decision DEC-ID --reason TEXT --expect-revision N
+research decision revisit DEC-ID --input FILE --reason TEXT | concept uses CON-ID
+research synthesis show ID | synthesis check | state refresh --propose
+research proposal list | proposal show ID
+research proposal accept ID --expect-revision N --reason TEXT
+research proposal reject ID --expect-revision N --reason TEXT
+research proposal supersede ID --input FILE --expect-revision N --reason TEXT
+"""
+research_semantics = """
+followup creates the child and the parent edge atomically. Link writes only the owning
+field and validates both endpoints. Structured evidence, approvals and lifecycle
+rules cannot be bypassed through generic writes. lookup searches local prior art.
+verify records exactly what was inspected. compare reports parameter, evidence,
+outcome and uncertainty differences. Frozen replay refuses changed fingerprints.
+A proposed change identifies its base revisions. Acceptance previews a diff, checks
+all bases and commits the review, edits and weekly record together. Reject stale
+proposals until explicitly rebased and reviewed. Updating a decision never rewrites
+earlier accepted reasons. Unlisted fields follow the schema for the corresponding kind.
+"""
+finding_commands = """
+research finding evidence FND-ID[@REV] [--relation supports|contradicts|qualifies]
+research finding reproduction FND-ID[@REV]
+research finding reproduce FND-ID[@REV] [--dry-run] [--approval APR-ID] [--request-id KEY]
+research finding replications FND-ID[@REV] [--verdict VALUE] [--status VALUE] [--independent]
+research finding replication REP-ID [--compare REP-ID]
+research finding record-replication FND-ID@REV --input FILE [--request-id KEY]
+research finding review-replication REP-ID --input FILE --reason TEXT
+"""
+finding_reads = """
+evidence resolves keyed supporting, contradicting and qualifying observations
+to experiment, run, artifact, locator, provenance and any access or integrity gap.
+Show later verification attempts separately from the original evidence. reproduction
+renders the selected claim and its full step-by-step recipe, dependencies, checks,
+criteria, limitations and review requirements, even with the daemon stopped.
+replications lists newest first across revisions by default with revision labels,
+execution status, method, verdict, independence review, diagnostics and IDs. Display
+counts per revision and highlight stale attempts. An explicit @REV restricts the list.
+replication shows one complete manifest, observed versus expected values, step logs,
+evidence pointers, job, resource use and review trail. --compare aligns by check key,
+flags changed definitions, units, plans and input sets, and never silently pools them.
+"""
+finding_execution = """
+reproduce --dry-run resolves the chosen revision and verifies availability and hashes
+without tool execution or writes. Return readiness, plan digest, ordered steps,
+metrics, expected bounds, approval scope, budget, blockers and next action. Declared
+gaps are visible in a successful preview with runnable=false. Invalid records still
+use the normal error codes. A manual plan renders instructions and the command for
+recording a result. It cannot be queued as an executable recipe.
+For an automated plan, reproduce queues the pinned request under a valid explicit
+approval or exactly one matching standing authorization. Missing or ambiguous trust
+returns 6. Incomplete or manual plans return 4 on attempted dispatch. An unknown
+finding returns 3. Resolve unqualified IDs once and reject intervening changes
+before commit. If the target changes while queued, block unqualified requests for
+review. Explicit historical requests require authority for that specific revision.
+Only a successful enqueue returns REP ID, JOB ID, finding revision and digest in
+both human and TOML output. A preview never allocates or promises either ID.
+The daemon may be offline. Exit 0 confirms persistence only. A repeated request key returns the same
+IDs. A scientific disagreement is a successful evaluation and appears in verdict,
+separate from process failure. Use --format toml for reliable scripting.
+"""
+finding_review = """
+record-replication accepts a TOML report for manual or external work. Require a
+pinned finding revision, method, date, provenance, actual step results, measurements,
+deviations and artifact locators. Record external protocol differences explicitly.
+Recompute typed comparisons locally where possible. Unverifiable evidence remains
+inconclusive. Preserve the submitter's assessment separately and require human
+review for qualitative judgments. Do not run imported instructions. A review
+creates a DEC referencing REP with reviewer, rationale, independence decision,
+evidence group if accepted, and proposed followups. It cannot mutate the original
+record. Disagreement opens a review proposal linked to the claim, diagnostics,
+possible confounders and relevant synthesis. Changing accepted evidence or status
+requires the separate finding review process.
+"""
+operations_commands = """
+research tool register --input FILE [--slug SLUG] | tool inspect TOOL-ID
+research automation create --input FILE | automation list | automation explain AUT-ID
+research automation enable AUT-ID --expect-revision N --reason TEXT
+research automation disable AUT-ID --expect-revision N --reason TEXT
+research automation trigger AUT-ID --request-id KEY [--input FILE]
+research automation preview AUT-ID [--input FILE]
+research approve TARGET --input FILE --reason TEXT | revoke APR-ID --reason TEXT
+research job list [--status STATUS] | job show JOB-ID | job events JOB-ID
+research job wait JOB-ID [--timeout-seconds N]
+research job cancel JOB-ID --reason TEXT | job retry JOB-ID --reason TEXT
+research job resolve JOB-ID --input FILE --reason TEXT
+research daemon status | daemon pause --reason TEXT | daemon resume --reason TEXT
+research daemon stop --reason TEXT [--drain]
+researchd --root PATH [--poll-seconds N]
+researchd --root PATH --once
+researchd --root PATH --check
+"""
+operations_semantics = """
+preview lists the effective plan, next occurrences, deduplication key, input hashes,
+approval requirements, resource bounds and likely outputs. trigger always uses the
+same validation and queue as scheduled work. approve records a reviewed snapshot,
+never an arbitrary command. resolve attaches recovery evidence to an unknown job
+before deciding whether a new attempt is allowed. jobs are queryable with daemon
+offline. Pause stops new claims. An explicit cancel targets a queued or owned active
+job. Stopping is graceful by default. Drain finishes already claimed work only.
+"""
+
+[[examples]]
+name = "Machine-readable CLI success"
+body = '''
+ok = true
+command = "log add"
+changed = true
+project_uuid = "38646df3-7f81-4f1e-b4bd-ed075f46d613"
+transaction = "TXN-000008"
+changed_paths = ["logs/week-0001.toml"]
+warnings = []
+
+[result]
+id = "LOG-000002"
+day_id = "DAY-000002"
+week = 1
+date = 2027-01-02
+path = "logs/week-0001.toml"
+'''
+
+[[examples]]
+name = "Machine-readable stale edit"
+body = '''
+ok = false
+command = "edit"
+changed = false
+warnings = []
+
+[[errors]]
+code = "REVISION_CONFLICT"
+id = "DIR-000001"
+field = "revision"
+expected = 2
+actual = 3
+message = "Expected revision 2, found 3."
+recovery = "Run research diff DIR-000001@2 DIR-000001@3 before reapplying the change."
+'''
+
+[[examples]]
+name = "Illustrative CLI result for a successful finding enqueue"
+body = '''
+ok = true
+command = "finding reproduce"
+changed = true
+project_uuid = "38646df3-7f81-4f1e-b4bd-ed075f46d613"
+transaction = "TXN-000012"
+changed_paths = ["replications/FND-000001/REP-000001.toml", "jobs/JOB-000002.toml"]
+warnings = []
+
+[result]
+finding = "FND-000001@1"
+replication_id = "REP-000001"
+job_id = "JOB-000002"
+execution_status = "queued"
+verdict = "pending"
+plan_digest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+'''
+
+[storage]
+architecture = """
+Use one shared domain library in both binaries. The CLI works with the daemon stopped.
+v1 supports one local filesystem and cooperative writers on one host. Use an OS
+advisory lock keyed by canonical project identity, with bounded wait, for all commits.
+Use a separate exclusive daemon lease. Never hold the writer lock while running
+simulations, waiting for human review or calling external services. No network
+listener is needed. CLI controls the daemon through durable TOML requests and an
+optional local wakeup. Reads must see a consistent revision or a recovery error.
+"""
+transaction = """
+1. Lock, check schema, recover any pending transaction and compare expected revisions.
+2. Resolve references, prepare the whole change, validate the resulting graph and
+   stage TOML after-images, prior revisions and a manifest in .pending/<id>/.
+   The manifest lists prior and intended digests, paths, renames, actor, timestamp,
+   reason, request key, normalized request fingerprint and expected revisions.
+3. Flush files and directories. Durably record prepared intent. Replace complete
+   files by same-filesystem atomic renames. Keep staged copies until commit. Record
+   path removals for reclassification or reflow only after replacements are durable.
+4. Publish history/transactions/<id>.toml last, flush its directory and remove
+   completed staging. Advance derived views after commit. Jobs consume committed
+   events only. Managed readers wait or recover before observing several files.
+5. Crash before prepared intent discards orphan staging. After intent, replay only
+   known before-images or after-images. Unknown bytes require operator recovery,
+   with conflicting data retained. Replaying an already committed intent is a no-op.
+A rename is atomic per file. Plain external editors cannot be promised a multi-file
+snapshot. Keep a recoverable committed copy of each current record for external-edit
+detection as well as prior revisions. Avoid recursive history of system metadata.
+"""
+maintenance = """
+Use bounded parsing and deterministic serialization. Never edit long weeks by
+concatenating raw strings after arbitrary tables. Validate a parsed round trip.
+For manual edits, compare against last committed hashes. Quarantine invalid input
+logically, display the location and leave original bytes untouched. Do not execute
+automations from unadopted files. External changes to immutable evidence require
+a correction or fork. Schema upgrades need a preview, a reversible snapshot,
+typed link checks and a migration transaction. Unknown versions are read-only.
+"""
+derived = """
+Generate catalog, graph and operational status as TOML. Search title, text, aliases,
+tags and cited IDs with stable ordering. Store the input transaction and fingerprints.
+If a cache is stale, ignore it or rebuild from accepted records. Deleting generated/
+must not lose research, history, pending work, approvals or scheduler cursors.
+Keep counters, consumed reservations and schedule cursors in authoritative TOML
+or derive them from transaction and job history. Avoid indexing histories as current.
+"""
+
+[daemon]
+purpose = """
+Run local maintenance, research reminders and bounded, explicitly reviewed workflows.
+A fresh installation has no enabled jobs, network operations, model calls or external
+execution. Starting the daemon does not authorize tools. Running the CLI never installs
+a background service. Deliver foreground operation, a one-pass test mode, and a
+non-mutating configuration and trust check. Provide optional service setup instructions
+in TOML. Never silently modify login or boot configuration.
+"""
+loop = """
+Acquire a project daemon lease, recover storage, validate accepted policy, reconcile
+active jobs, scan committed events, determine due occurrences, enqueue unique jobs,
+claim within limits, execute outside the writer lock, validate outputs and commit
+terminal state. Refresh heartbeat and next-due view. Reconcile again after wakeup,
+restart and clock changes. --once evaluates one bounded scheduling pass and finishes
+the work it claimed without sleeping for future occurrences. --check never claims.
+Use a fakeable clock, runner and event source. Graceful termination persists progress.
+"""
+actions = [
+ "validate — schema, graph, stale pins and scientific policy checks",
+ "reindex — deterministic catalog and graph regeneration",
+ "audit-artifacts — read-only local integrity checks",
+ "brief — derive pending questions, blockers, changed evidence and opportunities",
+ "review-week — propose a weekly narrative with source entry IDs",
+ "review-directions — identify orphan, blocked, superseded or untested branches",
+ "review-literature — check local coverage and prepare a search proposal",
+ "check-synthesis — flag contradictions, stale premises and unsupported transitions",
+ "run-experiment — execute a pinned approved simulator or verifier with resource bounds",
+ "evaluate — run a frozen evaluator on explicitly allowed artifacts",
+ "replay — start a new pinned attempt and compare its output",
+ "reproduce-finding — execute one approved finding recipe and evaluate its typed claim checks",
+ "propose — prepare linked hypotheses, controls, criticisms or changes for review"
+]
+defaults = """
+Ship disabled templates for validation on change, weekly review on the seventh
+research day, artifact audit, stale-direction review, local literature review and
+one read-only Phase I verification task and a periodic reproduction of a pinned finding. Include a sample failure/recovery case.
+Built-in deterministic checks must work without credentials or AI. Model-assisted
+proposals, remote literature discovery and external notifications are optional
+adapters. Require separate explicit project authorization before network access,
+external publication, messaging, paid calls or disclosure of notebook content.
+Without an adapter produce a local proposal or a clear blocked reason.
+"""
+triggers = """
+manual, event, interval, calendar and research-week-complete. Each automation has
+one trigger. Event filters include committed entity kind, operation and optional
+status. Schedules use an explicit IANA zone and native local wall time. Calendar
+supports daily or selected weekdays. A calendar week is independent of a research
+week. For a skipped local time run at the first valid instant afterwards. In a
+repeated hour run once at the earlier offset. Interval seconds are anchored at a
+specified UTC instant. Track scheduling instants in UTC and use monotonic clocks for
+elapsed limits. A missed occurrence policy is skip, coalesce-latest or bounded-catch-up.
+Record skipped ranges and reasons. Require a catch-up cap. Default coalesce-latest.
+"""
+deduplication = """
+Unique key is project UUID + automation ID + trigger occurrence. Manual uses a
+request ID, interval uses integer occurrence, calendar uses local scheduled date,
+time and zone, event uses committed transaction plus target, and week-complete
+uses the seventh DAY ID. Persist the key with job creation before advancing cursors.
+Schedule edits apply prospectively. Never requeue old occurrences on restart,
+reindex, reflow, disable/enable or a clock rollback. Historical imports and log
+reflow suppress ordinary triggers and create one reviewable reconciliation event.
+Invalidate obsolete weekly drafts when membership changes. Later additions to a
+full week mark the existing draft stale. Do not create duplicate reviews.
+"""
+loops = """
+Ignore generated output, heartbeats and the scheduler's own bookkeeping. Carry
+causation ID, originating transaction, parent job and automation chain. Reject
+self-triggering chains, cap depth and jobs per origin, debounce edit bursts,
+and coalesce duplicate pending maintenance. Default one worker per project.
+Dependency failure blocks dependents. Never block unrelated record reads.
+"""
+
+[records.automation]
+reproduce_finding = """
+The reproduce-finding action requires target FND-ID@REV and inputs.plan_digest.
+Use the same resolver, limits, readiness checks and execution policy as the CLI.
+Approval must cover every tool, input and experiment freeze referenced by the plan.
+A finding-specific approval can cover all steps through the recorded digest.
+Schedule regular checks only after explicit enablement. Block when the target is
+superseded, withdrawn, changed or missing the required permissions. Require a new
+review before scheduling another revision. Deduplicate by occurrence, bind the
+REP to the job and use the stricter of job and plan limits. Execute only typed
+steps in dependency order. Revalidate checks and commit verdict, evidence links,
+terminal job state, weekly outcome and any review proposal together. Include REP
+and finding revision in the start and outcome entries. Operational retries never
+erase the previous failure. Flag changed results for review without downgrading
+confidence, altering novelty, publishing or reopening a direction automatically.
+"""
+fields = """
+enabled! bool, description!, action!, trigger! {kind!, event?, entity_kind?,
+status?, seconds? integer, anchor? instant, weekdays[]?, at? local time, timezone?,
+missed?, catch_up_limit? integer}, target?, inputs{}, tool_ref?, approval_ref?,
+depends_on[], concurrency_key?, retry! {attempts! integer, backoff_seconds! integer,
+max_backoff_seconds! integer}, limits! {wall_seconds! integer, output_bytes! integer,
+max_jobs! integer, cpu_seconds? integer, memory_bytes? integer, max_runs? integer},
+on_success!, on_failure!, review_required! bool
+"""
+rules = """
+Use a discriminated schema by action and trigger. Reject unknown actions, incompatible
+fields, invalid timezone, zero or negative budgets, unbounded recurrence catch-up,
+dependency cycles and references to unapproved executables. The attempt count
+includes the first attempt. Allow a disabled draft to name an unapproved tool,
+but refuse dispatch until approved. on_success and on_failure select built-in
+behaviors such as record, propose or block-dependents. No string evaluation.
+"""
+
+[[examples]]
+name = "A disabled weekly review template"
+path = "research/automations/AUT-000001-review-week.toml"
+body = '''
+schema_version = 1
+kind = "automation"
+id = "AUT-000001"
+title = "Review a completed research week"
+revision = 1
+created_at = 2026-12-30T18:00:00Z
+updated_at = 2026-12-30T18:00:00Z
+created_by = "researcher"
+enabled = false
+description = "Prepare a proposed summary with evidence links for each research day."
+action = "review-week"
+on_success = "propose"
+on_failure = "record"
+review_required = true
+
+[trigger]
+kind = "research-week-complete"
+missed = "coalesce-latest"
+
+[retry]
+attempts = 2
+backoff_seconds = 10
+max_backoff_seconds = 60
+
+[limits]
+wall_seconds = 120
+output_bytes = 262144
+max_jobs = 1
+'''
+
+[records.tool]
+fields = """
+executable!, arguments[]!, cwd!, code_artifacts[], version!, executable_sha256!,
+input_schema!, allowed_parameters{}, environment_keys[], allowed_reads[],
+allowed_writes[], network! bool, acceptable_exit_codes[] integers, output_checks[],
+idempotent! bool, resource_limits{}, purpose!, trust_state!
+"""
+rules = """
+Tools are declarative local adapters. Resolve the executable and every interpreter
+script, module and input to a reviewed path and fingerprint. Distinguish a read-only
+verifier from a script that rewrites results. Fix working directory and argv without
+a shell. Validate typed argument bounds. Do not expand shell syntax, template code,
+hooks or instructions inside prior art or arbitrary record fields. No inherited
+secrets. Use a minimal environment. Keep stdout/stderr as bounded redacted TOML
+strings or point to external scientific artifacts with hashes and truncation flags.
+"""
+
+[records.approval]
+fields = """
+action! = authorize|revoke, target!, target_revision! integer, scope!, policy_digest!,
+actor!, approved_at! instant, reason!, expires_at? instant, max_uses? integer,
+allowed_inputs[], parameter_bounds{}, limits{}, supersedes?, revokes?
+"""
+rules = """
+Execution authority comes from a local operator-controlled trust store outside the
+repository, also TOML. Keep reviewed scope and decision in the project. A descriptor,
+an actor label, a repository approval file or a copied project cannot authorize itself.
+Bind trust to canonical project location and UUID, reviewed tool, executable, argument
+and input policy, frozen experiment when applicable, evaluator, budgets and network
+permission. Recheck under lock at claim and immediately before execution. Changed
+code, expanded bounds, altered scoring or expired authorization require a new review.
+Revocation cancels unstarted work and requests safe interruption of affected active jobs.
+Never store secret keys, access tokens or environment dumps in the notebook.
+"""
+
+[records.job]
+fields = """
+status!, action!, automation_ref?, occurrence_key!, trigger_snapshot! {}, input_refs[],
+policy_ref?, scheduled_at! instant, next_attempt_at? instant, attempt_count! integer,
+parent_job?, cause_chain[], execution_digest?, lease_owner?, lease_expires? instant,
+cancel_requested? bool, run_refs[], replication_refs[], attempts[{number! integer, started_at! instant,
+ended_at? instant, owner!, run_id?, replication_ref?, status!, output_refs[], exit_code? integer,
+error_code?, message?, usage{}, recovery?}], result_refs[], review_ref?
+"""
+transitions = """
+queued -> claimed -> running -> succeeded | failed | retry-wait | cancelled |
+interrupted | unknown. queued or claimed -> blocked | cancelled. blocked -> queued
+only after the reason is resolved. retry-wait -> queued when due. Terminal attempts
+remain immutable. Manual retry creates a linked job with a fresh request key.
+Expired claims may be reclaimed only when no work started. Record launch intent
+before spawning. If launch may have happened, reconcile worker identity, receipt,
+output hashes and completion evidence. A missing heartbeat alone does not establish
+failure. Unknown work requires review unless replay is explicitly safe and authorized.
+"""
+safety = """
+Guarantee one committed job per occurrence, not exactly-once external execution.
+Use leases with fencing tokens. Reject late commits from a replaced worker. Retain
+all attempts. Retry only classified transient errors on idempotent operations with
+capped exponential backoff. A scientific null result is successful execution.
+Do not retry policy denials, validation errors, budget exhaustion or uncertain
+external side effects automatically. Cancellation and timeout must address only
+the owned process group, reap children and preserve partial evidence as incomplete.
+Use a fresh output directory per attempt and refuse unsupported enforcement of
+required isolation, file, CPU, memory, network or output limits. Fail closed on
+untrusted paths or post-launch input drift. Never overwrite original results.
+"""
+
+[records.proposal]
+fields = """
+status! = pending|accepted|rejected|stale|superseded, author!, origin_job?,
+base_revisions{}, summary!, rationale!, alternatives[], evidence[], uncertainties[],
+proposed_changes[{operation!, target!, field?, value?, reason!}], reviewer?,
+reviewed_at? instant, decision_ref?, supersedes?
+"""
+rules = """
+Use a typed allowlist of record operations with TOML values. Always show the proposed
+diff, sources and uncertainty. No self-approval. No automatic mutation of accepted
+claims, theory, principles, scientific decisions, objective, novelty or trust.
+A human may preauthorize bounded acquisition of observations and unsigned drafts.
+Proposals cannot bypass freeze, claim, migration, policy or review checks.
+"""
+
+[workflow]
+order = """
+Capture question -> connect prior art and alternatives -> plan experiment -> freeze
+design -> authorize tools -> run -> evaluate -> link evidence -> draft finding ->
+review conflict and novelty -> update working state and synthesis -> open followups.
+Allow branches, negative results and returns to earlier steps through new revisions.
+Do not require an experiment to record a question, source, discussion or failed idea.
+"""
+agent_roles = """
+Support the proposer, planner, runner, evaluator, critic and research log as distinct
+contracts. Each takes explicit input IDs and emits typed records. They may be invoked
+manually. Numerical execution, accounting and scoring must be deterministic given
+the recorded toolchain, inputs and seeds where feasible. Record nondeterminism.
+An agent may suggest alternatives, search terms, counterexamples and next experiments.
+It must return underdetermined when available observations cannot separate hypotheses.
+Supply blinded exports only from a reviewed allowlist. Do not leak held-out filenames,
+labels, ordering, code, evaluator data or private seeds to a proposing process.
+"""
+first_campaigns = """
+A. Use synthetic count histories to test whether the system can recognize the
+carryover/copying ambiguity. Compare against a fixed decision sequence, count
+incorrect confident conclusions, and request turnover or site data. The existing
+memory.csv contains expectations only. It is not a blinded validation dataset.
+B. Only after a reviewed second-trait model exists, compare no, intermediate and
+persistent memory under matched birth and resource budgets. Distinguish appearance,
+retention and spread. Hold out environments and partition rules and log all trials.
+C. Ask which independently observable prediction distinguishes surviving explanations
+within measured constraints. Record missing measurements or equivalence when necessary.
+These are workflows the architecture should support. Implement fixture demonstrations
+with local mock tools. No real campaign, paid model or unreviewed run is required.
+"""
+
+[migration]
+finding_recipes = """
+For each existing claim, identify the exact source slice, tools, inputs, commands,
+statistics, tolerances and expected output that pertain to that claim. Map former
+reproduction_instructions to structured steps only when supported by evidence.
+Preserve unstructured wording in legacy_notes. Unverified links, historical
+independence totals and ambiguous tolerances are provenance or gaps, never a
+ready plan or verified count. Import documented attempts as retrospective REP
+records with pinned provenance. Do not infer new attempts from a list of RUNs.
+"""
+scope = """
+Implement a non-destructive, two-step importer for the existing research materials.
+All notebook documentation, historical research prose, instructions, research plans,
+methodology and the new handoff are TOML. Never generate README.md, Markdown per day,
+YAML front matter, JSONL histories or a separate Markdown edition. Do not auto-convert
+third-party papers, repository internals, application assets, raw code or data.
+Keep original files untouched as migration inputs until the owner separately requests
+retirement. A complete accepted notebook must be readable without opening old Markdown.
+"""
+plan = """
+Inventory the allowed research documents, native evidence and direct links. Report
+relative path, SHA-256, sections, proposed target IDs and fields, unresolved dates,
+duplicate candidates, missing source pins and unclassified material. Emit an editable
+TOML import plan with source section -> target field mappings, warnings, evidence
+for dates and a proposed log regrouping. Require explicit review of ambiguous entries.
+Do not treat filesystem mtime, this conversation's display order, or a paper's year as
+proof of an experiment date. Keep undated material in the batch's unresolved_items
+with provenance until dated. Never fabricate old journal entries, approvals or seeds.
+"""
+apply = """
+Validate the reviewed plan, source hashes, destination revisions, structure and links
+before writing. Abort on input drift. Allocate references consistently across the batch.
+Mark reconstructed entries retrospective and set recorded_at to actual import time.
+Preserve original ordering and source locators. Link each source section to destination
+IDs, revision and fields. Suppress live scheduler side effects. Store the import map,
+source fingerprints, reviewer, warnings, unresolved items and counts. Replaying the
+same accepted plan creates no duplicates. Require full coverage or explicit reasons
+for deferral before reporting migration complete. Rollback is a compensating change
+that preserves later edits and the audit trail.
+"""
+
+[[migration.mapping]]
+source = "README.md"
+targets = ["overview.toml","prior-art/","concepts/","synthesis/"]
+preserve = "Mission, evidence boundaries, collection dates, source links, scientific caveats and distinctions between reported and verified results."
+
+[[migration.mapping]]
+source = "GOAL.md"
+targets = ["overview.toml","state.toml","principles.toml","directions/","decisions/","synthesis/"]
+preserve = "Five phases, alternatives, gates, acceptance rules, conditional paths, evidence levels and proposed automation campaigns. Keep proposed work separate from outcomes."
+
+[[migration.mapping]]
+source = "PLAN.md"
+targets = ["experiments/","findings/","directions/","principles.toml"]
+preserve = "Calibration equations, exact equivalence, constructed assumptions, inputs, limitations and proposed controls. Link memory.py, figure.py, memory.csv and memory.svg."
+
+[[migration.mapping]]
+source = "phase1/PROGRESS.md and phase2/PROGRESS.md"
+targets = ["logs/","decisions/","experiments/","imports/"]
+preserve = "Numbered sequence, original intent, deviations, failures, changed interpretations, intermediate observations and actual date precision."
+
+[[migration.mapping]]
+source = "phase1/README.md, phase1/METHODS.md and phase2/README.md"
+targets = ["experiments/","prior-art/","findings/","concepts/","synthesis/"]
+preserve = """
+Reproduction versus reanalysis, competing interventions, control outcomes,
+discrepancies, sample sizes, thresholds, intervals, implementation assumptions,
+verification commands and artifact links. Treat the source replay, instrumented
+ancestry analysis and independent simulation as separate evidence. Do the same
+for turnover calibration, confirmation and exploratory challenges.
+"""
+
+[[migration.mapping]]
+source = "phase1/sources.tsv, phase1/results/, phase2/results/, simulation and verification code"
+targets = ["prior-art/code/","prior-art/datasets/","experiments/","tools/"]
+preserve = "Reference native artifacts by relative path and checksum. Do not execute imported commands. Discover additional research Markdown through inventory. Exclude research-atlas/, .git/, caches and vendor directories by default."
+
+[walkthrough]
+description = "Illustrative v1 terminal session in a scratch project. Paths and IDs are examples. The implementation must supply complete runnable fixtures for this flow."
+steps = [
+  "research init --root ./research --name Abiogenesis --timezone America/Los_Angeles",
+  "research --root ./research create source --input fixtures/source.toml",
+  "research direction create --input fixtures/direction.toml",
+  "research log add --date 2026-12-30 --event question --text 'What survives material turnover?' --ref DIR-000001",
+  "research direction followup DIR-000001 --input fixtures/followup.toml --expect-revision 1",
+  "research experiment create --input fixtures/experiment.toml",
+  "research experiment freeze EXP-000001 --expect-revision 1 --reason 'Lock the agreed checks before execution'",
+  "research tool register --input fixtures/verifier.toml --slug verifier",
+  "research --format toml run enqueue EXP-000001 --tool TOOL-verifier --dry-run",
+  "research approve TOOL-verifier --input fixtures/scope.toml --reason 'Reviewed the scratch verifier and its exact inputs'",
+  "research run enqueue EXP-000001 --tool TOOL-verifier --approval APR-000001 --request-id demo-1",
+  "researchd --root ./research --once",
+  "research --format toml job wait JOB-000001 --timeout-seconds 0",
+  "research run show RUN-000001",
+  "research results record EXP-000001 --input fixtures/results.toml --expect-revision 1 --reason 'Record the verified attempt'",
+  "research finding create --input fixtures/finding.toml",
+  "research link DIR-000001 findings FND-000001 --expect-revision 2",
+  "research finding evidence FND-000001",
+  "research finding reproduction FND-000001",
+  "research --format toml finding reproduce FND-000001@1 --dry-run",
+  "research approve FND-000001 --input fixtures/reproduction-scope.toml --reason 'Reviewed the pinned finding check'",
+  "research finding reproduce FND-000001@1 --approval APR-000002 --request-id demo-claim-1",
+  "researchd --root ./research --once",
+  "research --format toml job wait JOB-000002 --timeout-seconds 0",
+  "research finding replications FND-000001",
+  "research --format toml finding replication REP-000001",
+  "research graph DIR-000001 --depth 3",
+  "research log week 1",
+  "research --format toml validate --strict --artifacts"
+]
+notes = """
+Use a controlled clock so the fixture's starting date precedes the gap test. Create
+the example experiment at planned with complete components. Use a built-in inert
+fixture verifier under explicit one-pass authorization. daemon_enabled controls
+unattended recurring dispatch. Explicit --once may drain approved manual jobs.
+The scratch finding must include a complete recipe referencing the scratch tool
+and its generated evidence. Build each approval input from the corresponding
+preview's scope and policy_digest. Use a separate authorized operator for the two
+approve calls. Take actual IDs from the responses. Verify both execution status
+and the separate replication verdict before reporting what the evidence supports.
+The Phase I example is a separate fixture. Register the archived plos_reps.csv
+as AST-000002@1 with SHA-256
+2ceb702a165a68b8e54a8db2d16db97471decdb3ccbb2741f229d946f3427a5c
+and supply the read-only TOOL-window-means@1 adapter in its test workspace.
+Look up current revisions and IDs from machine output in live integrations.
+Global options are accepted before or after the subcommand. The shorter commands
+assume the current working directory is the parent of the initialized research/.
+"""
+
+[implementation_notes]
+compatibility = """
+Use one schema registry with public singular noun names. The prior_art contract
+has kind source. The week contract has kind week. Implement each synthesis file
+as kind synthesis with a distinct singleton ID. All type-specific required fields
+in prose supplement the field lists. Common optional fields are tags[], refs[],
+retrospective (bool), provenance[], missing_fields[] and extensions{}.
+Retrospective exemptions must identify the exact missing fact and leave the
+record visibly incomplete. They never make an old run eligible for automatic
+execution, unblinding or a promotion requiring that fact.
+"""
+events = """
+A change set records transaction ID, actor, actual commit time, operation,
+before/after IDs, revisions, paths and digests, cause, request identity, linked
+journal entries and review provenance. Order by committed sequence, not system
+clock. Save terminal job and daemon-control events in transaction history. Keep
+pause state, occurrence information and approvals recoverable after restart.
+An operator may supply a narrative with a scientific mutation. Otherwise emit a
+brief factual event linking the change and reason. Explicit log commands emit
+only the requested entry. No recursive logging of log, index or history writes.
+"""
+review = """
+An agent can create drafts. It cannot mark its own draft accepted or self-authorize
+execution by changing --actor. Use the local operator review boundary for trusted
+actions. Distinguish an accepted finding from a proposed one in all default views.
+Use an accepted decision pinned to the reviewed finding and evidence to record
+scientific sign-off. The finding's scientific status and review state are separate.
+When importing human-reviewed evidence record its provenance explicitly. Never infer
+review from file location. Include an editable TOML local trust configuration
+example in the operator manual without any working credentials.
+"""
+checks = """
+The verifier fixture must be deterministic, offline and confined to a scratch
+directory. It can compare fixed counts to a known answer. Demonstrate one
+successful job, a nonzero declared success with validated output, a failing
+invariant and a blocked tool. The walkthrough examples are interface examples,
+not linked seed data. Deliver a separate internally linked fixture project so all
+commands run end to end with a fresh ID namespace. Generate real pins and current
+revision values at test time. Never rely on the wall clock for date-based tests.
+"""
+
+[[examples]]
+name = "Experiment creation bundle for a deliberately small exploratory measurement"
+body = '''
+[experiment]
+title = "Can counts alone separate carryover from copying?"
+mode = "exploratory"
+status = "planned"
+directions = ["DIR-000001"]
+question = "Do two mechanisms predict different count distributions?"
+hypothesis = "The matched mechanisms predict identical count distributions."
+rationale = "Test a statistic before using it to infer inheritance."
+owner = "researcher"
+design_version = 1
+independent_variables = ["transition rule"]
+dependent_variables = ["probability of each possible next count"]
+controls = ["Compare against an independent fair draw."]
+assumptions = ["Independent slots", "Equal probability of retention and copying"]
+independent_unit = "starting count"
+
+[protocol]
+design = "Enumerate transitions from every starting count in ten slots."
+inputs = ["AST-000001"]
+implementation_refs = ["COD-000001"]
+conditions = ["carryover", "copying", "fair draw"]
+controls = ["Independent fair draw"]
+measurement_rules = "Compare probabilities at each starting and ending count."
+support_criterion = "All row differences are within absolute tolerance."
+falsification_criterion = "A checked difference exceeds the tolerance."
+inconclusive_criterion = "Any probability row fails normalization."
+uncertainty_method = "Exact enumeration up to floating-point rounding."
+stopping_rule = "Stop after all 11 rows per rule or the first invalid row."
+seed_plan = "No randomness in enumeration."
+exclusions = []
+
+[protocol.parameters]
+slots = 10
+absolute_tolerance = 1e-12
+
+[protocol.resource_limits]
+max_runs = 1
+wall_seconds = 60
+
+[[protocol.procedure]]
+step = 1
+action = "Build and normalize each transition table."
+check = "Each row sums to one within the specified tolerance."
+
+[[protocol.procedure]]
+step = 2
+action = "Compute the largest absolute difference across corresponding rows."
+
+[[protocol.outcomes]]
+metric = "maximum absolute probability difference"
+unit = "probability"
+estimator = "maximum over all entries"
+population = "all possible starting and ending counts"
+timing = "one transition"
+'''
+
+[delivery]
+order = [
+ "Define shared types, schemas, templates, filesystem layout, transactions and test clock.",
+ "Implement init, typed CRUD, weekly logs, correction and reflow, history and offline validation.",
+ "Implement the graph, evidence, freeze, finding recipes, replication history, artifact verification, search and resumption brief.",
+ "Implement the durable queue, CLI controls, daemon loop, safe fixture runner and approval boundary.",
+ "Implement dry-run migration, reviewed application, doctor, recovery and the complete acceptance suite."
+]
+required = """
+Ship source, reproducible build and test commands, both executables or build targets,
+TOML operator and agent manuals, schema catalog, valid and invalid TOML fixtures,
+disabled example automations, reproducible CLI walkthrough and a test report mapped
+to every acceptance ID and CLI-SPEC.toml case. Include a contract test runner and
+a coverage table for each canonical command and alias. Keep both specification
+files together outside live records.
+Provide a one-command scratch demonstration with no network, model service or Git
+dependency. List unsupported platforms, trust assumptions and remaining limitations.
+Do not claim the research migration, autonomous discovery or scientific confirmation
+merely because the infrastructure passes tests.
+"""
+non_goals = ["Live historical backfill during implementation","Production AI orchestration","Multi-host writers","Automatic external publishing","A second authoritative datastore","A GUI"]
+
+[[acceptance]]
+id = "A01"
+name = "TOML-only storage and interoperability"
+test = """
+Initialize, use every entity family, run a job, recover from a crash and rebuild.
+Recursively parse every regular managed file, including hidden state, using an
+independent TOML parser. Assert no other extensions or symlinks. Validate schema
+versions, Unicode, multiline prose, quotes, offset timestamps, links and units.
+Fail on duplicate keys, NaN, invalid enums, orphan data, secret fields and unsafe paths.
+"""
+
+[[acceptance]]
+id = "A02"
+name = "Seven distinct research dates"
+test = """
+In an empty fake-clock fixture add entries on 2026-12-30 twice, then 2026-12-31,
+2027-01-02, 01-05, 01-09, 01-11 and 01-20. Week 1 has seven days, eight entries,
+start 2026-12-30 and end 2027-01-20. Next date 2027-02-03 creates week 2 with
+that start date. Another entry for 01-09 stays in week 1. Idle days and operational
+events create no day. Check midnight across UTC and both daylight-saving transitions.
+"""
+
+[[acceptance]]
+id = "A03"
+name = "Backfill and corrections"
+test = """
+Insert 2027-01-01 into A02. Without --reflow show the preview and leave bytes
+unchanged. With it, week 2 starts 2027-01-20. All DAY and LOG IDs resolve once,
+links survive and old weeks remain inspectable. Correct an entry without deleting
+its original account. Verify full-week reviews become stale without a trigger storm.
+"""
+
+[[acceptance]]
+id = "A04"
+name = "Branching, merging and finding movement"
+test = """
+Create a diamond of directions, attach two source types, two experiments, a failed
+attempt and a finding with supporting and contradictory observations. Query both
+paths. Move the finding from unresolved to candidate-novel. Resolve old pins and
+current links. Reject broken, cyclic or mistyped dependencies, self-links and
+premature novelty promotion. Preserve abandoned branches and contradictory evidence.
+"""
+
+[[acceptance]]
+id = "A05"
+name = "Evidence standards"
+test = """
+Model Phase I using fixtures. Label a saved MATLAB analysis data-reanalysis, a C
+rerun source-rerun and a separate implementation independent-implementation. Permit
+a detector hit alongside zero exact copies. Keep a missing numerical band explicit.
+Preserve null, failed and inconclusive results. Ensure computational evidence alone
+does not automatically promote a theory or mark a candidate novel.
+"""
+
+[[acceptance]]
+id = "A06"
+name = "Experimental integrity"
+test = """
+Refuse confirmation without a frozen primary outcome, evaluator, independent unit,
+controls, exclusions policy, unseen reservation and stop rule. Refuse changed inputs,
+overlapping reserved holdouts, altered scoring or mutation through a generic edit.
+Fork a new linked design. Replay into a separate run. Check startup, declared nonzero
+success exit with required output, wrong output, cancellation and numerical failure.
+Verify proposer exports omit reserved identifiers and unblinding data.
+"""
+
+[[acceptance]]
+id = "A07"
+name = "Concurrent writers and idempotency"
+test = """
+Race CLI and daemon writes to the same date. Require both valid entries, distinct
+IDs, one DAY and no lost content. Retry the same payload and key after losing the
+response. Assert no duplicates. Reject different data with that key and stale edits.
+Test manual valid and invalid edits, explicit adoption and comment preservation.
+"""
+
+[[acceptance]]
+id = "A08"
+name = "Crash consistency"
+test = """
+Inject process death before preparation, between every replacement, after commit
+and before cleanup. Recover and verify a complete old or new graph and journal,
+exactly one transaction and no lost evidence. With manual conflicting bytes,
+preserve both versions and require intervention. Rebuild with generated/ absent.
+"""
+
+[[acceptance]]
+id = "A09"
+name = "Scheduling and persistence"
+test = """
+With a fake clock test all triggers, DST gaps and folds, missed policies, restart,
+clock rollback, duplicate notifications, disabled schedules, pause/resume, capacity
+and bounded event chains. One job per occurrence. A second daemon for the same
+project cannot claim work. Completing a week produces one review proposal. No
+automation may create an endless chain of log days from its own housekeeping.
+"""
+
+[[acceptance]]
+id = "A10"
+name = "Worker safety"
+test = """
+Test unapproved tools, changed executables, expired authority, symlink escapes,
+malicious instructions in a paper, secret redaction, output overflow and timeouts.
+Interrupt after launch before the result commit. Require reconciliation or unknown
+status. Never blindly duplicate a side effect. Test stale lease fencing, transient
+retry bounds, cancellation, revocation and fresh approval on a cloned project.
+"""
+
+[[acceptance]]
+id = "A11"
+name = "Human review and resumption"
+test = """
+Read a weekly file directly and reconstruct a question, test, failure, correction,
+decision and next step. Inspect the same chain via CLI and as-of queries. Change a
+premise. Surface the stale decision, synthesis and proposal. Reject stale acceptance.
+Review a fresh diff. Verify an offline agent can resume from state and retrieve
+the evidence for each accepted claim without relying on chat history.
+"""
+
+[[acceptance]]
+id = "A12"
+name = "Migration and replay"
+test = """
+Plan against a copy of the existing workspace. Dry-run changes no bytes. Map every
+research Markdown section or record an explicit unresolved item. Test unknown dates,
+ambiguous claims, changed source hashes and duplicate imports. Preserve the five
+phases, original numbers, units, failures and alternative explanations. Native
+artifacts and unrelated projects must remain byte-identical. Validate all links and
+prove a second apply is a no-op. Test a reviewed rollback with later edits present.
+"""
+
+[[acceptance]]
+id = "A13"
+name = "Operator contract and independent verification"
+test = """
+Run the full fixture walkthrough with a clean project, no network and no Git.
+Exercise human and TOML modes, invalid input and every exit class. Parse machine
+output independently. Replay a fixture without an AI service. Confirm its outputs
+and reconstruct how the question, run, result, decision and followup are linked.
+Publish actual command results and known limitations in a TOML test report.
+"""
+
+
+[[acceptance]]
+id = "A14"
+name = "A finding has its own reproducible claim"
+test = """
+Create two findings sharing one experiment with different measurements and criteria.
+Resolve their evidence locations. Preview both without allocating IDs, consuming an
+approval or executing anything. Execute the ordering example using a reviewed local
+fixture. Verify 72 and 97 distinct rows and means of 164.72222222222223 and
+7.288659793814433 to within 1e-10. Assert matched and both diagnostics pass. A second
+claim about another window must use its own selection and checks. Prove no unrelated
+experiment, MATLAB process or other finding's evaluator ran.
+"""
+
+[[acceptance]]
+id = "A15"
+name = "Reproduction verdicts and history"
+test = """
+Use separately pinned test fixtures. Preserve ordering but miss a diagnostic target,
+then reverse ordering, then omit a required group, then simulate a tool crash.
+Expect matched with warning, disagreed, inconclusive and failed execution with
+inconclusive verdict, respectively. Exercise inclusive tolerance boundaries, a
+strict equality tie, incompatible units, invalid step references and duplicate
+evidence keys. Show every attempt, its input revision and outputs through the CLI.
+A changed file under an unchanged pin must block execution instead of becoming
+a scientific disagreement. No outcome silently changes an accepted finding.
+"""
+
+[[acceptance]]
+id = "A16"
+name = "Review, independence and scheduled reproduction"
+test = """
+Run an approved scheduled check twice with the same occurrence key and observe one
+request. Retry a transient failure with a new REP linked to the old one. Verify that
+a plan edit invalidates old authority and historical attempts remain readable after
+the finding moves. Import a manual reproduction, review it and deduplicate overlapping
+evidence groups. Same-code replays never increment independent_replications.
+Show one independently reviewed disagreement separately. Check the weekly journal,
+claim graph, stale synthesis warning and pending review. A missing legacy recipe
+must produce explicit gaps. Denied previews, cancelled jobs and daemon restarts
+must not fabricate positive matches or duplicate scientific entries.
+"""
+
+[[acceptance]]
+id = "A17"
+name = "Command registry and public interface agree"
+test = """
+Parse both handoff files. Require matching versions, reciprocal filenames, unique
+paths and unambiguous aliases. Resolve every argument, option, payload and example.
+Compare the complete catalog, including inherited flags and restrictions, against
+the paginated output of research commands and the help for each path. Test every
+canonical form and alias on scratch fixtures as specified in CLI-SPEC.toml. Fail
+on undocumented commands, untested entries or divergences in required arguments,
+result keys, policy, error codes or side effects. Run every [[case]] independently.
+"""
+
+[[acceptance]]
+id = "A18"
+name = "Agent round trip through the CLI"
+test = """
+Use only the public commands and TOML output. Export a template, create a direction,
+read its revision, export its editable body and submit an edit on stdin. Simulate
+a lost response and replay through the equivalent alias. Require one commit.
+Compete with another writer and prove a stale edit fails without changing bytes.
+Page a query across a concurrent write and verify the original snapshot. Export,
+edit and check a migration plan. Change its bytes after review and prove the old
+digest cannot apply it. Preview a finding without approval, then obtain approval in
+a separate operator context. Queue once, wait, inspect the attempt and distinguish
+a completed disagreement from a worker failure. No human output parsing is allowed.
+"""

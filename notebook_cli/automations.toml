@@ -1,0 +1,169 @@
+[[automation]]
+title = "Validate edits"
+enabled = false
+description = "Validate edits"
+action = "validate"
+on_success = "propose"
+on_failure = "record"
+review_required = true
+
+[automation.trigger]
+kind = "event"
+event = "edit"
+
+[automation.retry]
+attempts = 2
+backoff_seconds = 10
+max_backoff_seconds = 60
+
+[automation.limits]
+wall_seconds = 120
+output_bytes = 262144
+max_jobs = 1
+
+[[automation]]
+title = "Review a completed week"
+enabled = false
+description = "Review a completed week"
+action = "review-week"
+on_success = "propose"
+on_failure = "record"
+review_required = true
+
+[automation.trigger]
+kind = "research-week-complete"
+
+[automation.retry]
+attempts = 2
+backoff_seconds = 10
+max_backoff_seconds = 60
+
+[automation.limits]
+wall_seconds = 120
+output_bytes = 262144
+max_jobs = 1
+
+[[automation]]
+title = "Audit artifact hashes"
+enabled = false
+description = "Audit artifact hashes"
+action = "audit-artifacts"
+on_success = "propose"
+on_failure = "record"
+review_required = true
+
+[automation.trigger]
+kind = "manual"
+
+[automation.retry]
+attempts = 2
+backoff_seconds = 10
+max_backoff_seconds = 60
+
+[automation.limits]
+wall_seconds = 120
+output_bytes = 262144
+max_jobs = 1
+
+[[automation]]
+title = "Review blocked directions"
+enabled = false
+description = "Review blocked directions"
+action = "review-directions"
+on_success = "propose"
+on_failure = "record"
+review_required = true
+
+[automation.trigger]
+kind = "calendar"
+at = 09:00:00
+timezone = "America/Los_Angeles"
+weekdays = ["monday"]
+
+[automation.retry]
+attempts = 2
+backoff_seconds = 10
+max_backoff_seconds = 60
+
+[automation.limits]
+wall_seconds = 120
+output_bytes = 262144
+max_jobs = 1
+
+[[automation]]
+title = "Review local sources"
+enabled = false
+description = "Review local sources"
+action = "review-literature"
+on_success = "propose"
+on_failure = "record"
+review_required = true
+
+[automation.trigger]
+kind = "event"
+entity_kind = "source"
+event = "create"
+
+[automation.retry]
+attempts = 2
+backoff_seconds = 10
+max_backoff_seconds = 60
+
+[automation.limits]
+wall_seconds = 120
+output_bytes = 262144
+max_jobs = 1
+
+[[automation]]
+title = "Review Phase I evidence"
+enabled = false
+description = "Review Phase I evidence"
+action = "reproduce-finding"
+on_success = "propose"
+on_failure = "record"
+review_required = true
+target = "FND-000001@1"
+
+[automation.trigger]
+kind = "manual"
+
+[automation.retry]
+attempts = 2
+backoff_seconds = 10
+max_backoff_seconds = 60
+
+[automation.limits]
+wall_seconds = 120
+output_bytes = 262144
+max_jobs = 1
+
+[automation.inputs]
+plan_digest = "0000000000000000000000000000000000000000000000000000000000000000"
+
+[[automation]]
+title = "Repeat a pinned check"
+enabled = false
+description = "Repeat a pinned check"
+action = "reproduce-finding"
+on_success = "propose"
+on_failure = "record"
+review_required = true
+target = "FND-000001@1"
+
+[automation.trigger]
+kind = "calendar"
+at = 08:00:00
+timezone = "America/Los_Angeles"
+
+[automation.retry]
+attempts = 2
+backoff_seconds = 10
+max_backoff_seconds = 60
+
+[automation.limits]
+wall_seconds = 120
+output_bytes = 262144
+max_jobs = 1
+
+[automation.inputs]
+plan_digest = "0000000000000000000000000000000000000000000000000000000000000000"

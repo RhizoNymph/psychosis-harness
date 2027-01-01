@@ -1,0 +1,1587 @@
+unit_tests = 20
+unit_failures = 0
+[[command]]
+path = "research approval list"
+canonical = "research list"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research approval show"
+canonical = "research show"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research approve"
+canonical = "research approve"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research artifact register"
+canonical = "research artifact register"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research artifact verify"
+canonical = "research artifact verify"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research artifacts list"
+canonical = "research list"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research artifacts show"
+canonical = "research show"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research automation create"
+canonical = "research create"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research automation disable"
+canonical = "research automation disable"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research automation edit"
+canonical = "research edit"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research automation enable"
+canonical = "research automation enable"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research automation explain"
+canonical = "research automation explain"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research automation list"
+canonical = "research list"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research automation preview"
+canonical = "research automation preview"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research automation show"
+canonical = "research show"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research automation trigger"
+canonical = "research automation trigger"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research backlinks"
+canonical = "research backlinks"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research brief"
+canonical = "research brief"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research changes"
+canonical = "research changes"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research commands"
+canonical = "research commands"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research concept create"
+canonical = "research create"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research concept edit"
+canonical = "research edit"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research concept list"
+canonical = "research list"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research concept show"
+canonical = "research show"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research concept uses"
+canonical = "research concept uses"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research conflicts"
+canonical = "research conflicts"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research create"
+canonical = "research create"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research daemon pause"
+canonical = "research daemon pause"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research daemon resume"
+canonical = "research daemon resume"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research daemon status"
+canonical = "research daemon status"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research daemon stop"
+canonical = "research daemon stop"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research decision create"
+canonical = "research create"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research decision list"
+canonical = "research list"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research decision revisit"
+canonical = "research decision revisit"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research decision show"
+canonical = "research show"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research decision transition"
+canonical = "research transition"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research diff"
+canonical = "research diff"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research direction create"
+canonical = "research create"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research direction edit"
+canonical = "research edit"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research direction followup"
+canonical = "research direction followup"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research direction list"
+canonical = "research list"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research direction open"
+canonical = "research direction open"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research direction show"
+canonical = "research show"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research direction transition"
+canonical = "research transition"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research direction tree"
+canonical = "research direction tree"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research doctor"
+canonical = "research doctor"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research edit"
+canonical = "research edit"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research experiment compare"
+canonical = "research experiment compare"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research experiment create"
+canonical = "research create"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research experiment edit"
+canonical = "research edit"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research experiment fork"
+canonical = "research experiment fork"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research experiment freeze"
+canonical = "research experiment freeze"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research experiment list"
+canonical = "research list"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research experiment show"
+canonical = "research show"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research experiment transition"
+canonical = "research transition"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research finding classify"
+canonical = "research finding classify"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research finding create"
+canonical = "research create"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research finding edit"
+canonical = "research edit"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research finding evidence"
+canonical = "research finding evidence"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research finding list"
+canonical = "research list"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research finding record-replication"
+canonical = "research finding record-replication"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research finding replication"
+canonical = "research finding replication"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research finding replications"
+canonical = "research finding replications"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research finding reproduce"
+canonical = "research finding reproduce"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research finding reproduction"
+canonical = "research finding reproduction"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research finding review"
+canonical = "research finding review"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research finding review-replication"
+canonical = "research finding review-replication"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research finding show"
+canonical = "research show"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research finding transition"
+canonical = "research transition"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research freeze list"
+canonical = "research list"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research freeze show"
+canonical = "research show"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research gaps"
+canonical = "research gaps"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research graph"
+canonical = "research graph"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research help"
+canonical = "research help"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research history"
+canonical = "research history"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research init"
+canonical = "research init"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research job cancel"
+canonical = "research job cancel"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research job events"
+canonical = "research job events"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research job list"
+canonical = "research list"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research job resolve"
+canonical = "research job resolve"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research job retry"
+canonical = "research job retry"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research job show"
+canonical = "research show"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research job wait"
+canonical = "research job wait"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research link"
+canonical = "research link"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research list"
+canonical = "research list"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research log add"
+canonical = "research log add"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research log correct"
+canonical = "research log correct"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research log day"
+canonical = "research log day"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research log list"
+canonical = "research log list"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research log move-day"
+canonical = "research log move-day"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research log summarize"
+canonical = "research log summarize"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research log timeline"
+canonical = "research log timeline"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research log today"
+canonical = "research log today"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research log week"
+canonical = "research log week"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research migrate apply"
+canonical = "research migrate apply"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research migrate check"
+canonical = "research migrate check"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research migrate plan"
+canonical = "research migrate plan"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research migrate rollback"
+canonical = "research migrate rollback"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research overview edit"
+canonical = "research edit"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research overview list"
+canonical = "research list"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research overview show"
+canonical = "research show"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research path"
+canonical = "research path"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research principles edit"
+canonical = "research edit"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research principles list"
+canonical = "research list"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research principles show"
+canonical = "research show"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research project edit"
+canonical = "research edit"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research project list"
+canonical = "research list"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research project show"
+canonical = "research show"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research proposal accept"
+canonical = "research proposal accept"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research proposal create"
+canonical = "research create"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research proposal edit"
+canonical = "research edit"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research proposal list"
+canonical = "research list"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research proposal reject"
+canonical = "research proposal reject"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research proposal show"
+canonical = "research show"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research proposal supersede"
+canonical = "research proposal supersede"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research protocol edit"
+canonical = "research edit"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research protocol list"
+canonical = "research list"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research protocol show"
+canonical = "research show"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research recover"
+canonical = "research recover"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research reindex"
+canonical = "research reindex"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research replication list"
+canonical = "research list"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research replication show"
+canonical = "research show"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research results list"
+canonical = "research list"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research results record"
+canonical = "research results record"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research results show"
+canonical = "research show"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research revoke"
+canonical = "research revoke"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research run compare"
+canonical = "research run compare"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research run enqueue"
+canonical = "research run enqueue"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research run list"
+canonical = "research list"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research run replay"
+canonical = "research run replay"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research run show"
+canonical = "research show"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research scan"
+canonical = "research scan"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research schema list"
+canonical = "research schema list"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research schema show"
+canonical = "research schema show"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research search"
+canonical = "research search"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research show"
+canonical = "research show"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research source create"
+canonical = "research create"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research source duplicates"
+canonical = "research source duplicates"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research source edit"
+canonical = "research edit"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research source list"
+canonical = "research list"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research source lookup"
+canonical = "research source lookup"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research source show"
+canonical = "research show"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research source verify"
+canonical = "research source verify"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research stale"
+canonical = "research stale"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research state edit"
+canonical = "research edit"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research state list"
+canonical = "research list"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research state refresh"
+canonical = "research state refresh"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research state show"
+canonical = "research show"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research status"
+canonical = "research status"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research synthesis check"
+canonical = "research synthesis check"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research synthesis edit"
+canonical = "research edit"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research synthesis list"
+canonical = "research list"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research synthesis show"
+canonical = "research show"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research template"
+canonical = "research template"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research tool inspect"
+canonical = "research tool inspect"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research tool list"
+canonical = "research list"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research tool register"
+canonical = "research tool register"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research tool show"
+canonical = "research show"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research transition"
+canonical = "research transition"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research unlink"
+canonical = "research unlink"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research validate"
+canonical = "research validate"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research version"
+canonical = "research version"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research week list"
+canonical = "research list"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research week show"
+canonical = "research show"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "researchd"
+canonical = "researchd"
+help = true
+registry = true
+unknown_flag = true
+
+[[case]]
+name = "alias"
+exit = 0
+passed = true
+
+[[case]]
+name = "stdin"
+exit = 0
+passed = true
+
+[[case]]
+name = "invalid-log"
+exit = 2
+passed = true
+
+[[case]]
+name = "duplicate-option"
+exit = 2
+passed = true
+
+[[case]]
+name = "missing-record"
+exit = 3
+passed = true
+
+[[case]]
+name = "graph-cycle"
+exit = 4
+passed = true
+
+[[case]]
+name = "stale-edit"
+exit = 5
+passed = true
+
+[[case]]
+name = "claim-preview"
+exit = 0
+passed = true
+
+[[case]]
+name = "missing-trust"
+exit = 6
+passed = true
+
+[[case]]
+name = "recovery"
+exit = 7
+passed = true
+
+[[case]]
+name = "timeout"
+exit = 8
+passed = true
+
+[[case]]
+name = "future"
+exit = 9
+passed = true
+
+[[case]]
+name = "worker-mode"
+exit = 2
+passed = true
+
+[[case]]
+name = "worker-check"
+exit = 0
+passed = true
+
+[[case]]
+name = "correction"
+exit = 0
+passed = true
+
+[[case]]
+name = "conflicting-key"
+exit = 5
+passed = true
+
+[[case]]
+name = "historical-write"
+exit = 2
+passed = true
+
+[[case]]
+name = "machine-error"
+exit = 2
+passed = true
+
+[[case]]
+name = "wrong-owner"
+exit = 5
+passed = true
+
+[[case]]
+name = "manual-plan"
+exit = 4
+passed = true
+
+[[case]]
+name = "replay-preview"
+exit = 0
+passed = true
+
+[[case]]
+name = "replay-missing-approval"
+exit = 6
+passed = true
+
+[[case]]
+name = "pinned-export"
+exit = 0
+passed = true
+
+[[case]]
+name = "qualified-template"
+exit = 0
+passed = true
+
+[[walkthrough]]
+argv = "research init --root ./research --name Abiogenesis --timezone America/Los_Angeles"
+changed = true
+ok = true
+command = "init"
+exit = 0
+
+[[walkthrough]]
+argv = "research --root ./research create source --input fixtures/source.toml"
+changed = true
+ok = true
+command = "create"
+exit = 0
+
+[[walkthrough]]
+argv = "research direction create --input fixtures/direction.toml"
+changed = true
+ok = true
+command = "create"
+exit = 0
+
+[[walkthrough]]
+argv = "research log add --date 2026-12-30 --event question --text 'What survives material turnover?' --ref DIR-000001"
+changed = true
+ok = true
+command = "log add"
+exit = 0
+
+[[walkthrough]]
+argv = "research direction followup DIR-000001 --input fixtures/followup.toml --expect-revision 1"
+changed = true
+ok = true
+command = "direction followup"
+exit = 0
+
+[[walkthrough]]
+argv = "research experiment create --input fixtures/experiment.toml"
+changed = true
+ok = true
+command = "create"
+exit = 0
+
+[[walkthrough]]
+argv = "research experiment freeze EXP-000001 --expect-revision 1 --reason 'Lock the agreed checks before execution'"
+changed = true
+ok = true
+command = "experiment freeze"
+exit = 0
+
+[[walkthrough]]
+argv = "research tool register --input fixtures/verifier.toml --slug verifier"
+changed = true
+ok = true
+command = "tool register"
+exit = 0
+
+[[walkthrough]]
+argv = "research --format toml run enqueue EXP-000001 --tool TOOL-verifier --dry-run"
+changed = false
+ok = true
+command = "run enqueue"
+exit = 0
+
+[[walkthrough]]
+argv = "research approve TOOL-verifier --input fixtures/scope.toml --reason 'Reviewed the scratch verifier and its exact inputs'"
+changed = true
+ok = true
+command = "approve"
+exit = 0
+
+[[walkthrough]]
+argv = "research run enqueue EXP-000001 --tool TOOL-verifier --approval APR-000001 --request-id demo-1"
+changed = true
+ok = true
+command = "run enqueue"
+exit = 0
+
+[[walkthrough]]
+argv = "researchd --root ./research --once"
+changed = true
+ok = true
+command = "researchd"
+exit = 0
+
+[[walkthrough]]
+argv = "research --format toml job wait JOB-000001 --timeout-seconds 0"
+changed = false
+ok = true
+command = "job wait"
+exit = 0
+
+[[walkthrough]]
+argv = "research run show RUN-000001"
+changed = false
+ok = true
+command = "show"
+exit = 0
+
+[[walkthrough]]
+argv = "research results record EXP-000001 --input fixtures/results.toml --expect-revision 1 --reason 'Record the verified attempt'"
+changed = true
+ok = true
+command = "results record"
+exit = 0
+
+[[walkthrough]]
+argv = "research finding create --input fixtures/finding.toml"
+changed = true
+ok = true
+command = "create"
+exit = 0
+
+[[walkthrough]]
+argv = "research link DIR-000001 findings FND-000001 --expect-revision 2"
+changed = true
+ok = true
+command = "link"
+exit = 0
+
+[[walkthrough]]
+argv = "research finding evidence FND-000001"
+changed = false
+ok = true
+command = "finding evidence"
+exit = 0
+
+[[walkthrough]]
+argv = "research finding reproduction FND-000001"
+changed = false
+ok = true
+command = "finding reproduction"
+exit = 0
+
+[[walkthrough]]
+argv = "research --format toml finding reproduce FND-000001@1 --dry-run"
+changed = false
+ok = true
+command = "finding reproduce"
+exit = 0
+
+[[walkthrough]]
+argv = "research approve FND-000001 --input fixtures/reproduction-scope.toml --reason 'Reviewed the pinned finding check'"
+changed = true
+ok = true
+command = "approve"
+exit = 0
+
+[[walkthrough]]
+argv = "research finding reproduce FND-000001@1 --approval APR-000002 --request-id demo-claim-1"
+changed = true
+ok = true
+command = "finding reproduce"
+exit = 0
+
+[[walkthrough]]
+argv = "researchd --root ./research --once"
+changed = true
+ok = true
+command = "researchd"
+exit = 0
+
+[[walkthrough]]
+argv = "research --format toml job wait JOB-000002 --timeout-seconds 0"
+changed = false
+ok = true
+command = "job wait"
+exit = 0
+
+[[walkthrough]]
+argv = "research finding replications FND-000001"
+changed = false
+ok = true
+command = "finding replications"
+exit = 0
+
+[[walkthrough]]
+argv = "research --format toml finding replication REP-000001"
+changed = false
+ok = true
+command = "finding replication"
+exit = 0
+
+[[walkthrough]]
+argv = "research graph DIR-000001 --depth 3"
+changed = false
+ok = true
+command = "graph"
+exit = 0
+
+[[walkthrough]]
+argv = "research log week 1"
+changed = false
+ok = true
+command = "log week"
+exit = 0
+
+[[walkthrough]]
+argv = "research --format toml validate --strict --artifacts"
+changed = false
+ok = true
+command = "validate"
+exit = 0
+
+[[acceptance]]
+id = "A01"
+name = "TOML-only storage and interoperability"
+status = "partial"
+coverage = "Walkthrough TOML audit and malformed inputs"
+
+[[acceptance]]
+id = "A02"
+name = "Seven distinct research dates"
+status = "partial"
+coverage = "Seven-day calendar, midnight and DST"
+
+[[acceptance]]
+id = "A03"
+name = "Backfill and corrections"
+status = "partial"
+coverage = "Backfill preview, reflow and corrections"
+
+[[acceptance]]
+id = "A04"
+name = "Branching, merging and finding movement"
+status = "partial"
+coverage = "Direction cycle, finding movement and backlinks"
+
+[[acceptance]]
+id = "A05"
+name = "Evidence standards"
+status = "partial"
+coverage = "Inconclusive measurement and synthetic claim"
+
+[[acceptance]]
+id = "A06"
+name = "Experimental integrity"
+status = "partial"
+coverage = "Artifact drift, freeze, replay and nonzero exit"
+
+[[acceptance]]
+id = "A07"
+name = "Concurrent writers and idempotency"
+status = "partial"
+coverage = "Concurrent CLI writers, retries and adoption"
+
+[[acceptance]]
+id = "A08"
+name = "Crash consistency"
+status = "partial"
+coverage = "Interrupted replacement, recovery and conflicting bytes"
+
+[[acceptance]]
+id = "A09"
+name = "Scheduling and persistence"
+status = "partial"
+coverage = "Interval scheduling, pause and duplicate occurrence"
+
+[[acceptance]]
+id = "A10"
+name = "Worker safety"
+status = "partial"
+coverage = "Revocation, clone, failed invariant and trust denial"
+
+[[acceptance]]
+id = "A11"
+name = "Human review and resumption"
+status = "partial"
+coverage = "Historical reads, correction and reviewed classification"
+
+[[acceptance]]
+id = "A12"
+name = "Migration and replay"
+status = "partial"
+coverage = "Source drift, exact plan digest, replay and rollback"
+
+[[acceptance]]
+id = "A13"
+name = "Operator contract and independent verification"
+status = "partial"
+coverage = "Scratch walkthrough, contract vectors and error classes"
+
+[[acceptance]]
+id = "A14"
+name = "A finding has its own reproducible claim"
+status = "partial"
+coverage = "Generated 72 and 97 row example, ordering, diagnostics and drift. Archived CSV unavailable"
+
+[[acceptance]]
+id = "A15"
+name = "Reproduction verdicts and history"
+status = "partial"
+coverage = "Matched, disagreed, invalid units and tolerance boundary"
+
+[[acceptance]]
+id = "A16"
+name = "Review, independence and scheduled reproduction"
+status = "partial"
+coverage = "Independence groups, external reports and scheduled checks"
+
+[[acceptance]]
+id = "A17"
+name = "Command registry and public interface agree"
+status = "partial"
+coverage = "Every path checked for registry and help. Success fixtures are selective"
+
+[[acceptance]]
+id = "A18"
+name = "Agent round trip through the CLI"
+status = "partial"
+coverage = "Pinned edits, conflict, pagination, migration checks and disagreement"

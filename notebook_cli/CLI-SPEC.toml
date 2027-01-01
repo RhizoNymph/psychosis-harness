@@ -1,0 +1,1812 @@
+# CLI handoff for the TOML research notebook
+[contract]
+version = "1.2.0"
+companion = "RESEARCH-SPEC.toml"
+binaries = ["research","researchd"]
+status = "proposed"
+reading_order = [
+  "Start with registry, types and flags for parsing and discovery.",
+  "Expand aliases and inherited options before building dispatch or help.",
+  "Apply requests, payload and domain rules before committing or queuing work.",
+  "Use output and exit for the machine interface, then test command, example and case entries.",
+  "Run the companion walkthrough and all acceptance tests in an isolated project."
+]
+purpose = """
+Implement both binaries against one shared registry. This file governs command syntax,
+aliases, payloads, observable behavior, output and exit codes. RESEARCH-SPEC.toml governs
+the records, scientific rules, permissions, atomic commits and job semantics. Enforce
+both. A CLI convenience cannot relax a domain invariant. Treat an unresolved conflict
+as a contract test failure. Ship both files together. Local authoring requires no
+service, network access or credentials.
+"""
+compatibility = """
+Keep all v1 invocations in the companion walkthrough valid. Within v1, additions may
+introduce commands, optional flags and optional response fields. Never silently change
+a field type, default, authority or exit meaning. Ignore unfamiliar optional output keys
+in clients. Reject unknown input keys except for declared extension namespaces. Keep retired
+spellings as documented aliases until a major release. The CLI version, record schema_version and implementation build version
+are independent. Return all three from version.
+"""
+
+[registry]
+encoding = """
+Each [[command]] declares the full literal path including executable. args are ordered
+name:type strings with a trailing ? for optional values. options are long names without
+the two dashes. The words type in help consumes all remaining positional words.
+A trailing ! makes an option mandatory. Only ref is repeatable.
+A body other than none names a TOML payload schema. result lists required keys under
+[result], or keys in each [[items]] for page=true. Optional keys end in ?. These
+keys describe ordinary success. Dry runs use [preview] instead. Result types come
+from the record schema, [output] or [domain]. rule defines extra invariants.
+Canonical command strings in responses omit the leading 'research'. The service command
+is 'researchd'. Examples use POSIX shell quoting but the interface consumes argv.
+"""
+modes = """
+local = project-independent read. read = committed snapshot, accepts --as-of.
+live = current state, no historical or implicit writes. write = transaction. queue =
+persist authorized work, never run the worker inline. control = operational write.
+service = researchd process. scan is live unless --adopt, when it becomes write.
+All research commands support --help, --format, --no-color and --quiet. Project-bound
+commands support --root, mandatory on init. write, queue and control also support
+--actor, --request-id, --dry-run and --reason unless required explicitly. control
+writes for maintenance without a domain transaction use the project operation receipt
+for deduplication. init supports idempotence through matching project settings.
+Every page command accepts --limit and --cursor. Commands with export=true additionally
+support --body-only. No other flags are implicit. researchd options are listed separately.
+For machine expansion, take the union of the mode row in [registry.inherit], the
+page and export rows when true, and the command's explicit options. The stricter
+required marker wins. For scan --adopt use write in place of live. Treat -h and
+--version as dispatch shortcuts, not ordinary flags.
+"""
+dispatch = """
+After extracting option/value pairs, match the longest literal command path. Support
+flags before and after subcommands and positionals, --key=value, --key value and --
+to terminate option parsing. No abbreviations, concatenated flags, implicit booleans
+or best-guess execution. --help or -h wins over required inputs and performs no I/O
+on the project. --version maps to version. An empty invocation or bare noun prints
+usage and returns 2. Explicit help returns 0. Unknown command, option, duplicate scalar,
+missing value, invalid syntax, unsupported combination or extra positional returns 2.
+Option values starting with '-' other than stdin must use the equals form. Pass '-'
+literally after -- for positional data. Reject NUL and invalid UTF-8.
+"""
+discovery = """
+Resolve --root relative to caller cwd before opening files. Without it search cwd and
+each ancestor, checking a notebook root then its research/ child, nearest wins.
+Never create a project on lookup, fall back from an explicitly invalid path, or
+confuse an unrelated project.toml with this project's marker. Abort ambiguous matches.
+Resolve --input and migration --from from caller cwd, artifact paths from the approved
+workspace root. Resolve time once per invocation. Do not inherit hidden defaults for
+approval, execution, destructive action or target project from an agent's environment.
+"""
+help = """
+Generate help and machine introspection from the same registry as dispatch. Include
+synopsis, aliases, required flags, supported optional flags, input schema, result
+keys, defaults, side effects, revision owner, possible errors and one example.
+Provide one-line diagnostics with suggestions for likely typos. Human mode defaults
+to uncolored output off a TTY. Honor NO_COLOR and --no-color. No interactive prompts
+in v1. Missing trust must explain the required action without trying to grant it.
+"""
+
+[registry.inherit]
+local = ["help","format","quiet","no-color"]
+read = ["help","format","quiet","no-color","root","as-of"]
+live = ["help","format","quiet","no-color","root"]
+write = ["help","format","quiet","no-color","root","actor","request-id","dry-run","reason"]
+queue = ["help","format","quiet","no-color","root","actor","request-id","dry-run","reason"]
+control = ["help","format","quiet","no-color","root","actor","request-id","dry-run","reason"]
+service = []
+page = ["limit","cursor"]
+export = ["body-only"]
+
+[types]
+positionals = """
+id is an unpinned stable ID, ref is ID or ID@positive-revision, pin requires @revision.
+Uppercase prefixes in argument types restrict to that ID family, e.g. FND, FNDref,
+FNDpin. SRC means one of LIT, ART, TLK, INT, COD, DAT. SYN means THEORY, RIVALS,
+CONFLICTS or UNKNOWNS. Component IDs and nested IDs follow the companion identity rules.
+A notebook-relative record path may substitute for an ID if it resolves uniquely
+and the required kind and revision are unambiguous. Never infer IDs from titles.
+kind uses singular registry names. enum values are case sensitive. text is nonblank
+UTF-8. posint is a positive decimal integer. date is YYYY-MM-DD. instant requires
+a UTC offset. digest is 64 lowercase SHA-256 hex characters. relation is an allowed
+edge name. class, mode, event, status and verdict are defined by their target record.
+"""
+options = """
+Each value in [flags] is an option type and optional default or constraint. switch
+consumes no value. Paths must be nonempty. Date and number validation precedes writes.
+Everything after a literal -- belongs to positionals. A supplied reference with an
+invalid syntax is exit 2, a well-formed missing one exit 3 and a wrong target type
+exit 4. All regular expression matches for identifiers are full matches.
+"""
+
+[flags]
+root = "path"
+actor = "text, default project.default_actor or local account, provenance only"
+format = "human|toml, default human"
+quiet = "switch, suppress human success chatter only, never TOML or errors"
+no-color = "switch"
+help = "switch"
+dry-run = "switch"
+request-id = "text, 1 to 128 characters from ASCII letters, digits, dot, colon, underscore, hyphen"
+expect-revision = "posint"
+as-of = "TXN"
+reason = "text"
+input = "path or - for stdin"
+body-only = "switch, implies --format toml, incompatible with explicit human"
+name = "text"
+timezone = "IANA zone"
+slug = "slug per identity.record_keys"
+links = "switch"
+status = "target status enum, execution_status on replication"
+all = "switch"
+limit = "posint, default 50, maximum 500"
+cursor = "opaque nonempty token"
+since = "TXN, exclusive"
+strict = "switch"
+artifacts = "switch"
+adopt = "switch"
+kind = "kind"
+depth = "integer 0 through 32, default 2 for graph, 32 for direction tree"
+relation = "relation, or supports|contradicts|qualifies for finding evidence"
+direction = "in|out|both, default both"
+from = "local date inclusive for logs, path for migration"
+to = "local date inclusive"
+expect-digest = "digest"
+date = "date in project timezone"
+occurred-at = "instant"
+event = "week entry event enum"
+text = "text, preserve internal whitespace"
+ref = "ref, repeatable, preserve first occurrence"
+reflow = "switch"
+order = "recorded|occurred, default recorded"
+week = "posint"
+mode = "exploratory|confirmatory|reproduction"
+tool = "TOOLref"
+approval = "APR"
+decision = "DECref"
+verdict = "pending|matched|disagreed|inconclusive"
+independent = "switch"
+compare = "REP"
+propose = "switch"
+drain = "switch"
+once = "switch"
+check = "switch"
+poll-seconds = "posint, default 5, max 3600"
+timeout-seconds = "nonnegative integer, default 60, max 86400, 0 polls once"
+
+[aliases]
+expansion = """
+For each applicable kind below, 'research KIND create' expands to 'research create
+KIND', and likewise list. 'research KIND show REF', edit ID and transition ID STATUS
+expand to their generic form with a kind check. Use the exact same options, policy,
+output and idempotency scope as the expansion. An explicit command always wins.
+experiment create means the bundle operation, automation create means disabled
+registration. source is the only public name for prior_art. run show, synthesis show,
+proposal list/show and job list/show are covered by expansion. Do not dispatch
+direct noun aliases to unlisted mutations. No generic delete, arbitrary tool invocation,
+editing a sealed component, or changing a lifecycle via generic edit.
+"""
+list_show = ["project","overview","state","principles","week","source","direction","experiment","protocol","freeze","results","artifacts","run","finding","replication","decision","concept","synthesis","tool","automation","approval","job","proposal"]
+create = ["source","direction","experiment","finding","decision","concept","automation","proposal"]
+edit = ["project","overview","state","principles","source","direction","experiment","protocol","finding","concept","synthesis","automation","proposal"]
+transition = ["direction","experiment","decision","finding"]
+exceptions = """
+Unqualified show also accepts LOG, DAY, AST and TXN. Use log, artifact and changes for
+those listings. Use tool register, approve, revoke, operations on proposals and
+specialized workflow commands for other writes. edit project requires operator review
+and cannot change UUID, existing calendar assignments or trust. edit protocol requires
+a pre-freeze revision. edit proposal is limited to pending and cannot falsify base
+revisions. edit automation requires disabled state and clears stale authorizations.
+Accepted singleton changes require operator review or a reviewed proposal.
+"""
+
+[requests]
+body = """
+--input accepts exactly one BOM-free UTF-8 TOML 1.0 document from a regular file
+or stdin. Consume stdin once and only when explicitly selected. Parse into typed data,
+preserve comments for round-trip edits, reject duplicate keys, nonfinite numbers,
+unknown fields, managed fields and competing CLI/body values. Do not treat text as
+a command or expand templates, environment variables or paths in prose. A malformed
+document returns 2 with location, a valid TOML document violating its schema returns 4.
+Provide schema show and template for every non-none body named in the catalog.
+Use record/KIND for stored schemas and payload/NAME for requests. For the generic
+families use payload/create/KIND and payload/edit/KIND. Always list qualified
+names in schema list. A bare kind selects its record in schema show. A bare kind
+in template selects create if supported, then edit, then a specialized request
+of the same name. A bare request name with no kind collision selects that request.
+Do not fabricate a writable template for a managed record. Return exit 2 with
+available alternatives when no template exists. Use --body-only to export just
+the schema or starter. An experiment creation bundle and summary edit use distinct
+templates. For both, preserve the component rules in the companion.
+"""
+concurrency = """
+For each required --expect-revision compare under the project lock against the record
+named in the rule, default the first positional ID. Check other bases, pins and
+preconditions in the same transaction. An optimistic conflict returns 5 with expected,
+actual and a recovery command. Never auto-merge. Single-event appends serialize.
+Control requests on moving jobs use current lifecycle checks under lock, no stale
+client status overwrite. Operational controls target the current daemon lease.
+A privileged input must bind its exact target and version. Terminal commands cannot
+undo a decision or evidence history. Prefer the specialized commands in help.
+"""
+idempotency = """
+Scope request keys to project UUID and authenticated caller. For init use the
+canonical destination and caller until the new project UUID exists. Compare the canonical
+command after alias expansion, typed flags, caller, explicit revision selectors,
+and parsed request content, excluding formatting, output controls, input pathname
+and the key. Preserve explicit date omission on retries. Persist first resolution
+including generated instants and IDs. Check for an existing committed key after
+authentication and parsing, before resolving now-stale live revisions. Recheck under
+lock before allocating anything. Return the original receipt with replayed=true,
+changed=false and original transaction on duplicates. Mismatch returns 5. A concurrent
+duplicate must never create a second operation. Without a key do not silently coalesce
+intentional repeated appends. Daemon occurrence deduplication still applies.
+"""
+preview = """
+--dry-run has no side effects, including recovery, trust consumption, IDs, logs,
+cursor advancement and index rebuilds. Validate against a consistent snapshot.
+Return result.action, result.runnable boolean, result.paths[], result.blockers[],
+result.effects[], result.required_approvals[], and observed revisions. Enqueue
+previews include plan_digest, ordered steps, pinned inputs, budgets, tools and
+outputs. Finding previews additionally include readiness, criteria, checks and next
+action. Missing execution authority or declared gaps are explicit blockers with exit
+0 for a valid preview. Malformed input, stale revision, invalid reference, hash drift
+and unauthorized reading still fail. An incomplete transaction requires recover.
+Revalidate on actual submission. Never accept a preview as authority.
+Preview request keys never create, consume or replace commit receipts. A recover
+preview may inspect pending intents. It must not replay them.
+"""
+history = """
+--as-of fixes the entire read including links and nested records at the specified
+committed transaction. A later revision is invisible. For historical log today,
+use the snapshot commit's local day. Live-only commands must reject --as-of.
+Use --since as an exclusive transaction boundary within the pinned view. Sort
+pages by stable ID ascending unless specified, break ties by ID. Limit applies
+after filtering. Return next_cursor only when more items exist. Bind it to project,
+snapshot, normalized command and filters, order and last key. Resume against that
+snapshot even if new work arrives. Wrong query or malformed token returns 2,
+expired or unavailable snapshot returns 5. Never paginate an inconsistent graph.
+"""
+
+[preview]
+result = ["action","runnable","paths[]","blockers[]","effects[]","required_approvals[]","base_revisions"]
+queue = ["plan_digest?","policy_digest?","scope?","steps[]","inputs[]","limits","tools[]","outputs[]"]
+finding = ["finding","readiness","criteria","checks[]","next_action"]
+rules = """
+For --dry-run use the result row, plus queue for queue mode and finding for
+finding reproduce. Never include allocated IDs, transaction or changed_paths.
+action is the canonical command. runnable is a bool. paths are project-relative
+predictions and may use placeholders for unallocated IDs. effects and blockers
+are arrays of human-readable strings. base_revisions maps stable IDs to integer
+revisions. required_approvals lists the targets requiring operator review.
+For an executable plan, return both digests and a complete scope table matching
+[payload].scope even when approval is missing. Inputs and tools are pinned refs.
+Steps are ordered tables. Outputs are declared names, limits a table. Omit the
+digests and scope only if no executable plan can be resolved, and explain why.
+For findings return the pinned claim, recipe readiness, criteria table, expected
+checks in recipe order, and the next command or action. Manual and incomplete
+recipes use empty arrays and tables where appropriate, runnable=false and blockers.
+For automation preview include the same digest and scope fields for executable
+plans. For scan --adopt, include the diff digest. For recover, list pending intents.
+"""
+
+[output]
+envelope = """
+Human mode is concise by default. Show relevant ID, revision, state, warnings,
+evidence paths or next operational action. Never imply execution from enqueue.
+--format toml returns exactly one UTF-8 TOML document with ok (bool), command
+(canonical string), changed (bool), warnings (array of strings), project_uuid when
+resolved, transaction for a commit, and either [result], [[items]], or [[errors]].
+Empty page is items = []. Include snapshot and optional next_cursor at top level on
+project pages. On local pages use the CLI contract version as snapshot and bind
+the cursor to the installed registry version instead of a project. [result] may contain nested tables and arrays. Omit unavailable optional
+keys. No ANSI, prompt or progress on machine stdout. When format itself is malformed
+use a plain usage diagnostic on stderr unless an unambiguous TOML selection exists.
+--body-only returns just the valid TOML payload on success for exportable reads,
+allowing redirection to a TOML input file. Failure still uses the normal envelope.
+Check the exit code before using redirected output. No command writes a user file
+as an implicit export. researchd writes diagnostics on stderr and emits one final
+envelope in TOML mode on orderly termination, never concatenated TOML messages.
+"""
+types = """
+Record summaries use id, kind, title, revision (positive integer), path and optional
+status and updated_at. 'summary' in a page is shorthand for these flattened fields.
+record, body, schema, plan, limits, scope, parameters, diff, recipe, manifest,
+report and comparison are nested tables. Names ending [] are arrays. Use the linked
+schema's field types, native ints for counts/revisions, native bools for predicates,
+native local dates for dates, UTC datetimes for instants, strings for IDs, codes and
+paths. Keys named in the catalog are the minimum stable success result. Richer
+responses may add fields. Domain writes also include transaction and changed_paths
+at envelope level. changed_paths lists affected record paths relative to the
+notebook, sorted and unique, including old and new paths for moves. Exclude cache,
+staging and history internals. On no-op omit the transaction unless returning a prior
+receipt. A replay carries the original changed_paths, transaction and result with
+replayed=true and changed=false. Nontransactional control receipts use operation_id.
+"""
+errors = """
+Each error includes code, message, recovery and applicable id, path, field, line,
+column, expected and actual. Sort validation errors by path, field and code.
+On error return ok=false and at least one [[errors]] entry, without [result] or
+[[items]]. For a parse failure with no recognized path use command="unknown".
+For a failed wait include id and status. For a completed service pass with failed
+work, include processed, failed and job_ids in the error. changed reflects actual
+commits, including service work completed before failure. A rejected request
+reports changed=false. Never display credentials, private inputs or stack traces. Parse and
+select command first, check project/schema/access next, then body, references,
+revision/trust checks and invariants before changing state. Do not leak existence
+to unauthorized callers. Exit code indicates command completion. A scientific
+disagreement is a valid evaluation. Lists, empty queries and negative findings
+are successful reads. Failure must not fabricate a success record.
+"""
+
+[exit]
+"0" = "OK, including a valid blocked preview, empty query, idempotent retry or successful job with a negative scientific verdict."
+"2" = "USAGE, INVALID_OPTION, INVALID_ARGUMENT, INVALID_CURSOR, TOML_SYNTAX"
+"3" = "NO_PROJECT, NOT_FOUND, REVISION_NOT_FOUND"
+"4" = "SCHEMA_VIOLATION, INVALID_REFERENCE, CYCLE, ILLEGAL_TRANSITION, INCOMPLETE_PLAN, INPUT_DRIFT, VALIDATION_FAILED"
+"5" = "REVISION_CONFLICT, REQUEST_CONFLICT, LOCK_TIMEOUT, LEASE_CONFLICT, SNAPSHOT_EXPIRED, REFLOW_REQUIRED, PLAN_CHANGED"
+"6" = "NOT_AUTHORIZED, APPROVAL_REQUIRED, APPROVAL_AMBIGUOUS, APPROVAL_EXPIRED, UNTRUSTED_PATH, LIMIT_UNSUPPORTED"
+"7" = "IO_ERROR, RECOVERY_REQUIRED, RECOVERY_CONFLICT"
+"8" = "JOB_FAILED, JOB_CANCELLED, JOB_INTERRUPTED, JOB_UNKNOWN, WAIT_TIMEOUT. For wait timeout leave the real job untouched and return its ID and state."
+"9" = "UNSUPPORTED_SCHEMA"
+
+[payload]
+notation = """
+Request bodies are TOML tables with fields below and types from the companion schemas.
+A trailing ? means optional, [] means array, {} table. All other fields are required.
+Nested values are typed. Never paste the standard response envelope as a request.
+When an input body and flag supply the same field, reject disagreement instead of
+silently picking one. Body schemas named below are discoverable through schema show
+and template. The generic create/edit names describe a family, use the concrete kind
+to request a template. Human actor identity and project-generated timestamps are
+always supplied by the engine. All references must resolve after the transaction.
+"""
+create = """
+Use title and writable fields for the concrete kind. Default statuses are proposed
+for direction and decision, pending for proposal, draft for finding and experiment,
+disabled for automation. Explicit initial scientific assertions require the domain
+evidence checks and do not confer acceptance. No accepted decision, enabled rule,
+completed experiment or fabricated run through create. For experiment use
+[experiment], [protocol] and optional [artifacts] as a bundle. The fourth editable
+component, results, is generated with outcome pending. For findings require
+[reproduction], including incomplete plans. A source needs its category.
+"""
+edit = """
+Use show ID --body-only to get exactly the editable fields of an existing record.
+Read revision R from show ID --format toml first, then export show ID@R --body-only.
+Submit that body with edit ID --expect-revision R to avoid mixing two reads.
+Omit generated metadata, approval and lifecycle fields. Preserve protected fields
+in the transaction engine. Absent editable keys are removed. Reject deletion of required fields.
+An EXP edit replaces its summary body only. Use edit EXP-000001.protocol separately.
+The current revision is in show ID --format toml under result.record.revision.
+Editing a previously accepted claim creates a new unreviewed revision. It cannot
+carry forward old sign-off. Review-sensitive singleton changes must be authorized.
+"""
+log = """
+event, narrative, date?, occurred_at?, focus?, refs[]?, questions[]?, actions[]?,
+observations[]?, interpretation?, uncertainties[]?, changed_beliefs[]?, next_steps[]?,
+retrospective?, provenance[]?. The first entry may supply day focus. Reject a conflicting
+focus on an existing day. Use log correct for corrections. If inserting an earlier
+date requires regrouping, dry run lists affected records even without --reflow.
+The real write requires --reflow. A log append to a prior date must not trigger a
+second log entry today. Use recorded_at to preserve the actual transaction time.
+"""
+merge = """
+Only needed for an occupied destination. source_day, destination_day, target_date,
+week_revisions{} keyed by every affected week ID, entry_order[] listing all LOG IDs
+exactly once, and decision_ref authorizing the merge. Retain the destination DAY,
+record the prior ID as an alias and preserve original times and history. A conflicting
+clock/date requires an explicit retrospective correction. No silent overwrites.
+"""
+summary = "summary (nonempty multiline text), refs[]?. The engine binds it to the current week membership and review transaction."
+direction = "One direction creation body. Do not provide a mirrored parent link. Parent is supplied by the path argument."
+source-check = """
+access_level, reviewed_parts[], verified_parts[], limitations[], assessment, accessed
+(local date), reproduction_status?, refs[]?. Append this inspection to history. Set
+current access, date, assessment and status. Union evidence references and previously
+verified parts without silently clearing negative or inaccessible observations.
+"""
+run-input = """
+Optional, defaults to the frozen settings. parameters{}?, seed_refs[]?, input_artifacts[]?,
+limits{}?. Only allowed typed selections within the freeze and authorization. Reject
+arbitrary argv, new scoring rules, added held-out evidence and increased budgets.
+"""
+artifact = "One records.artifacts.items element without id. A local input hashes the actual file. A supplied sha256 must match."
+results = "A records.results body without managed fields, with a terminal outcome and explicit run references or documented retrospective gaps."
+external-report = """
+method, performed_at (instant, or performed_date local date with time uncertainty),
+performer, provenance[], step_results[], observations[], artifact_refs[], deviations[],
+limitations[], submitted_verdict?, independence_claim?. Use the replication step_results
+shape. Each observation supplies metric, unit, value or missing_reason, and locator.
+The system derives the actual comparisons, status, plan digest and immutable REP.
+"""
+replication-review = """
+replication_ref (pinned REP), disposition = accept|contest|insufficient, independence =
+independent|shared|unverified, independence_group?, rationale, evidence[], limitations[],
+followups[]?. Require a group for an accepted independent result. Reuse a group when
+evidence overlaps. Never alter the original measured verdict.
+"""
+finding-review = """
+finding (pinned FND), disposition = accept|contest|request-changes, rationale,
+evidence[] (pinned references), limitations[], requested_classification?, novelty_search?,
+followups[]?. Classification change requires an accepted decision naming that exact
+classification. Include all novelty-search fields required by the companion when
+claiming novelty. An acceptance review alone never grants execution authority.
+"""
+decision = "A proposed decision body with choices, rationale and revisit conditions. The command supplies supersedes."
+proposal = "A pending proposal body with pinned base_revisions and a list of typed changes. The command supplies supersedes and validates affected targets."
+tool = "A tool descriptor with title and records.tool fields except trust_state. Creation-only slug or --slug determines TOOL-<slug>. Executable and code fingerprints must be verifiable for trust."
+trigger = "Optional inputs{} table of typed values permitted by the automation. Never override limits, scheduling policy or review requirements."
+scope = """
+target, target_revision (integer), scope (purpose), policy_digest, allowed_inputs[],
+parameter_bounds{}, limits{}, expires_at? (instant), max_uses? (positive integer).
+Use a local operator-reviewed capability, never --actor as proof. tool inspect gives
+a descriptor digest. The run enqueue dry run gives the policy digest for execution
+against a specific freeze. For finding approval use the finding reproduction preview.
+Automation preview exposes its effective policy. Return policy_digest on all execution
+previews, binding the tool chain and exact plan_digest to the reviewed constraints.
+For approval, serialize only the result.scope table as a standalone TOML document,
+with its own fields at the root. Never submit the response envelope. An absent
+approval must still allow inspection of a blocked preview. Recompute the policy digest at approval time.
+"""
+resolution = """
+job_id, expected_attempt (integer), disposition = completed|failed|safe-to-retry|
+still-unknown, evidence[], rationale, output_artifacts[]?. Require a local operator,
+evidence of process status and verified receipts before completed, and evidence of
+no ongoing work or uncertain side effect before safe-to-retry. A decision authorizes
+a separate retry request only when all other policies permit it.
+"""
+migration = """
+Use migrate plan --from PATH --body-only for the editable plan. Include schema_version,
+source_root, base_transaction, sources[{path,sha256}], mappings[{source,section,
+target_kind,target_key,fields{},provenance[]}], unresolved_items[], warnings[],
+week_changes[], base_revisions{} and reviewed_by?. No live IDs reserved by preview.
+After editing, use migrate check --input FILE to validate and get the digest of the
+exact reviewed bytes. The digest is SHA-256 of those bytes, without a self-digest.
+Apply the same bytes using --expect-digest and independently check source fingerprints
+and target bases. A verified change of either invalidates the plan. The existing batch
+receipt wins on an identical accepted replay. Rollback uses the original plan digest.
+"""
+
+[domain]
+transitions = """
+direction: proposed, active, blocked, partially-resolved, inconclusive and deprioritized
+may move between each other or to resolved, abandoned or superseded. Reopen resolved
+or abandoned to active only with reason and decision/log link. Superseded requires
+a replacement link and is terminal. Enforce blocker, closure and graph rules.
+experiment: generic transition permits draft -> planned, planned -> draft, analyzing
+-> completed or inconclusive, or an explained abandonment before completion. Require
+an accepted decision for invalidation. Only freeze and run/result operations may
+freeze, enter running or enter analyzing. Do not close with unsettled attempts.
+decision: proposed -> accepted or rejected requires operator review. Revisit through
+a successor. Derive the prior decision's displayed supersession from the accepted
+successor. Never rewrite its rationale.
+finding: draft -> supported or contested, supported -> contested, contested ->
+supported or refuted. Any nonterminal finding may be withdrawn or superseded with
+rationale. Require appropriate evidence and supersession links. Scientific status
+and acceptance are separate. Classification changes only via finding classify.
+Reject all other generic transitions. For valid desired state already set, return
+unchanged after checking version. Alias transitions obey the same rules.
+"""
+edges = """
+Use public owning-field names for writes. Permit direction.followups, alternatives,
+findings, prior_art, related and decision_refs, source.related_sources, concept.related
+and prior_art, and pre-freeze experiment.directions, depends_on and prior_art.
+Use the bare field with FROM identifying its kind, e.g. findings on a direction.
+All other structural links are managed by their record-specific command or body.
+For reads return the relation with its source field, including nested field paths.
+Reject any attempt to forge an evidence row using link. Validate removals for required
+references and graph cycles. Parallel edges to different revisions remain distinct.
+"""
+output_details = """
+created, enabled, truncated, found, accessible, verified, trusted, cancel_requested,
+online, paused, stop_requested and draining are booleans. week, attempt, all counts,
+active_directions, active_experiments, queued, running, processed and failed are
+integers. heartbeat and next_due are instants. daemon, base_revisions and scope
+are tables. 'body' under commands means the payload schema name. Use the companion
+types for records, evidence, entries, steps, dates and outcomes. Graph nodes are
+summaries and edges contain from, relation, to, source_field and optional pin.
+For non-titled nested entities use a derived title without changing the source.
+For summary.status on runs/replications use execution lifecycle, never verdict.
+Reports include passed (bool), checks[] with name, outcome and detail, and issues[]
+with code, location and message. Diffs use ordered entries with field, operation and
+before/after as applicable. Comparisons include comparable, differences[] and
+limitations[]. Historical requests never claim to have re-verified historical bytes.
+"""
+daemon = """
+researchd --root DIR runs the foreground worker. --check is read-only and does not
+claim a lease or start jobs. --once claims a bounded pass, including preapproved
+manual requests even with recurring automation disabled. Default concurrency one,
+default pass limit 32 jobs, clamped by project and action limits. Only jobs already
+due at the pass cutoff may start. A paused daemon starts none. A second execution
+lease returns 5. No daemon start is implied by any CLI write. Use durable control
+receipts and lease fencing. Graceful SIGTERM or SIGINT requests drain. Interrupted
+foreground workers reconcile at restart. No signal handler may mark scientific
+failure or success without evidence. Pending controls and services use TOML only.
+"""
+
+# Canonical command catalog. See [registry] for inherited flags and [aliases] for noun forms.
+
+[[command]]
+path = "research help"
+mode = "local"
+args = ["path:words?"]
+options = []
+body = "none"
+page = false
+result = ["usage","commands[]","options[]"]
+rule = "Accept zero or more command words. Print root or scoped help. Reject unknown paths."
+
+[[command]]
+path = "research version"
+mode = "local"
+args = []
+options = []
+body = "none"
+page = false
+result = ["cli_version","schema_version","build"]
+rule = "Print supported contract, record and build versions. Also accept --version on either executable."
+
+[[command]]
+path = "research commands"
+mode = "local"
+args = ["prefix:text?"]
+options = []
+body = "none"
+page = true
+result = ["path","args[]","options[]","mode","body","result[]","canonical","page","export","defaults","examples[]","rule"]
+rule = "Machine-discoverable command registry including expanded aliases, inherited options, defaults, examples and canonical path. Prefix filters by the first word after the binary. Return full paths for path and canonical. Include researchd. Order by path. Omit the bound kind from alias args. Use defaults as a table and examples as argv arrays."
+
+[[command]]
+path = "research init"
+mode = "write"
+args = []
+options = ["root!","name!","timezone!"]
+body = "none"
+page = false
+result = ["project_uuid","root","created"]
+rule = "Create empty singletons, directory tree, schemas and disabled templates. Identical settings are a no-op. Conflict if destination differs. No log day on init. Explicit --root always required."
+
+[[command]]
+path = "research schema list"
+mode = "local"
+args = []
+options = []
+body = "none"
+page = true
+result = ["name","schema_version","description"]
+rule = "List shipped record and request schemas. Include component and privileged payloads."
+
+[[command]]
+path = "research schema show"
+mode = "local"
+args = ["name:text"]
+options = []
+body = "none"
+page = false
+result = ["schema"]
+export = true
+rule = "Resolve a record kind or payload name. Include field types, valid enums, required keys, conditions and example."
+
+[[command]]
+path = "research template"
+mode = "local"
+args = ["name:text"]
+options = []
+body = "none"
+page = false
+result = ["body"]
+export = true
+rule = "Emit a parseable editable starter without managed keys. For create and edit use the concrete kind. For experiment use the four-component creation rules."
+
+[[command]]
+path = "research create"
+mode = "write"
+args = ["kind:kind"]
+options = ["input!","slug"]
+body = "create"
+page = false
+result = ["id","revision","path"]
+rule = "Allow only aliases.create kinds. Use corresponding type schema. Allocate IDs atomically. Optional slug only for named files. Experiment creation returns component IDs too."
+
+[[command]]
+path = "research show"
+mode = "read"
+args = ["target:ref"]
+options = ["links"]
+body = "none"
+page = false
+result = ["record","links[]?"]
+export = true
+rule = "Return current or pinned record. With --links add inbound and outbound edges. Export authored body for editable records and full record for read-only types. Reject --links with --body-only."
+
+[[command]]
+path = "research list"
+mode = "read"
+args = ["kind:kind"]
+options = ["status","all"]
+body = "none"
+page = true
+result = ["summary"]
+rule = "Filter by state. Directions default to the open set. Other kinds include all. Explicit --status overrides the default. Reject --status with --all or on a kind without statuses."
+
+[[command]]
+path = "research edit"
+mode = "write"
+args = ["target:id"]
+options = ["input!","expect-revision!"]
+body = "edit"
+page = false
+result = ["id","revision","path"]
+rule = "Replace authored body only. No changes to status, classification, identity, authority or frozen inputs. Changed reviewed work needs fresh review. Return unchanged for equal body."
+
+[[command]]
+path = "research transition"
+mode = "write"
+args = ["target:id","status:status"]
+options = ["reason!","expect-revision!"]
+body = "none"
+page = false
+result = ["id","revision","previous","status"]
+rule = "Use lifecycle matrix. Append the reason and audit link. Specialized commands own privileged transitions."
+
+[[command]]
+path = "research history"
+mode = "read"
+args = ["target:id"]
+options = []
+body = "none"
+page = true
+result = ["id","revision","transaction","actor","operation","path"]
+rule = "Newest revision first. Include reasons and old paths, preserving superseded revisions."
+
+[[command]]
+path = "research diff"
+mode = "read"
+args = ["left:pin","right:pin"]
+options = []
+body = "none"
+page = false
+result = ["diff"]
+rule = "Same logical ID only. Return changes ordered by field path with typed before and after values, distinguishing deletion from omission."
+
+[[command]]
+path = "research changes"
+mode = "read"
+args = []
+options = ["since!"]
+body = "none"
+page = true
+result = ["transaction","operation","actor","ids[]","committed_at"]
+rule = "Ascending commit sequence after --since. Empty current interval succeeds."
+
+[[command]]
+path = "research validate"
+mode = "live"
+args = ["target:ref?"]
+options = ["strict","artifacts"]
+body = "none"
+page = false
+result = ["report"]
+rule = "Check schemas, graph, logs, policies, integrity and references. --artifacts verifies local hashes. --strict turns warnings into errors. Return all actionable defects with exit 4."
+
+[[command]]
+path = "research doctor"
+mode = "live"
+args = []
+options = []
+body = "none"
+page = false
+result = ["report"]
+rule = "Diagnose project discovery, locking, storage, supported versions, cache freshness, leases and tool availability without executing them. Unhealthy findings live in report. Exit 7 if unable to inspect."
+
+[[command]]
+path = "research recover"
+mode = "control"
+args = []
+options = []
+body = "none"
+page = false
+result = ["recovered[]","pending[]"]
+rule = "Operator only. Reconcile pending transactions under lock, never override conflicting bytes. Dry run lists proposed repairs. No scientific entry."
+
+[[command]]
+path = "research scan"
+mode = "live"
+args = []
+options = ["adopt","reason","expect-digest"]
+body = "none"
+page = false
+result = ["report","digest"]
+rule = "Inspect manual changes. --adopt requires --reason and the digest of the reviewed diff, enables write flags and imports a validated atomic diff. Reject reason or digest without adoption. Changed diff returns 5."
+
+[[command]]
+path = "research reindex"
+mode = "control"
+args = []
+options = []
+body = "none"
+page = false
+result = ["snapshot","record_count","edge_count"]
+rule = "Replace only disposable catalog and graph from one committed snapshot. No scientific entry."
+
+[[command]]
+path = "research search"
+mode = "read"
+args = ["query:text"]
+options = ["kind"]
+body = "none"
+page = true
+result = ["summary","snippet"]
+rule = "Case-folded literal search of approved visible fields. Rank exact ID, exact title or alias, title substring, then other matches, tie by ID."
+
+[[command]]
+path = "research graph"
+mode = "read"
+args = ["target:ref?"]
+options = ["depth","relation","direction"]
+body = "none"
+page = false
+result = ["nodes[]","edges[]","truncated"]
+rule = "Breadth-first within depth. Without target include the whole filtered graph and reject depth or direction. Depth zero returns root only. Use canonical edge direction in output."
+
+[[command]]
+path = "research path"
+mode = "read"
+args = ["from:ref","to:ref"]
+options = ["direction"]
+body = "none"
+page = false
+result = ["found","nodes[]","edges[]"]
+rule = "Shortest path by edge count. Tie by lexicographic sequence of edge IDs or stable edge tuples. Disconnected endpoints give found=false and empty arrays."
+
+[[command]]
+path = "research backlinks"
+mode = "read"
+args = ["target:ref"]
+options = []
+body = "none"
+page = true
+result = ["from","relation","to","source_field"]
+rule = "List incoming edges with originating fields, including attempt and evidence references."
+
+[[command]]
+path = "research brief"
+mode = "read"
+args = []
+options = []
+body = "none"
+page = false
+result = ["record","changes[]","next_actions[]"]
+rule = "Accepted state plus referenced evidence, active work, unresolved questions and changes since the brief."
+
+[[command]]
+path = "research status"
+mode = "live"
+args = []
+options = []
+body = "none"
+page = false
+result = ["snapshot","daemon","active_directions","active_experiments","queued","running","warnings[]"]
+rule = "One project and worker overview. Offline is a valid state."
+
+[[command]]
+path = "research gaps"
+mode = "read"
+args = []
+options = []
+body = "none"
+page = true
+result = ["id","reason","refs[]"]
+rule = "Untried paths, missing inputs, missing procedures and underdetermined claims."
+
+[[command]]
+path = "research conflicts"
+mode = "read"
+args = []
+options = []
+body = "none"
+page = true
+result = ["id","reason","refs[]"]
+rule = "Unresolved contradictions including disputed findings and disagreements."
+
+[[command]]
+path = "research stale"
+mode = "read"
+args = []
+options = []
+body = "none"
+page = true
+result = ["id","reason","refs[]"]
+rule = "List stale premises, dependent decisions, views, approvals and proposals from stored revisions."
+
+[[command]]
+path = "research migrate plan"
+mode = "live"
+args = []
+options = ["from!"]
+body = "none"
+page = false
+result = ["plan","digest"]
+export = true
+rule = "Inspect only the selected research scope. Return editable TOML with provenance, warnings, missing facts and proposed mappings. No live imports or tool execution."
+
+[[command]]
+path = "research migrate check"
+mode = "live"
+args = []
+options = ["input!"]
+body = "migration"
+page = false
+result = ["digest","report"]
+rule = "Recompute digest after operator edits. Validate current sources and affected record bases without writing."
+
+[[command]]
+path = "research migrate apply"
+mode = "write"
+args = []
+options = ["input!","expect-digest!"]
+body = "migration"
+page = false
+result = ["batch_id","created_ids[]","updated_ids[]","unresolved_count"]
+rule = "Operator-reviewed plan only. Verify exact digest and all base versions. Idempotent by accepted plan digest. Suppress ordinary triggers."
+
+[[command]]
+path = "research migrate rollback"
+mode = "write"
+args = ["batch:text"]
+options = ["reason!","expect-digest!"]
+body = "none"
+page = false
+result = ["batch_id","restored_ids[]","conflicts[]"]
+rule = "Compensating transaction against the recorded import digest. Preserve subsequent edits. If any target has diverged, abort all changes and report conflicts for review."
+
+[[command]]
+path = "research log add"
+mode = "write"
+args = []
+options = ["input","date","occurred-at","event","text","ref","reflow"]
+body = "log"
+page = false
+result = ["id","day_id","week","date","path"]
+rule = "Choose TOML input or both --event and --text. Merge unique refs. Detect date collisions and any required reflow before appending. Assign actual recording time. --date is optional in both forms."
+
+[[command]]
+path = "research log correct"
+mode = "write"
+args = ["target:LOG"]
+options = ["reason!","text!","date","occurred-at","ref","reflow"]
+body = "none"
+page = false
+result = ["id","day_id","week","date","path","corrects"]
+rule = "Append a correction where it is recorded by default. Preserve original date, account and permanent ID. Link both ends."
+
+[[command]]
+path = "research log move-day"
+mode = "write"
+args = ["target:DAY"]
+options = ["date!","reason!","reflow!","expect-revision!","input"]
+body = "merge"
+page = false
+result = ["day_id","date","affected_weeks[]"]
+rule = "Operator date repair. Expect the owning week revision. Collision requires an explicit merge payload covering both weeks and all entries. Keep old IDs resolvable."
+
+[[command]]
+path = "research log day"
+mode = "read"
+args = ["date:date"]
+options = []
+body = "none"
+page = false
+result = ["date","entries[]","day_id?","week?"]
+rule = "Local date, entries in recording sequence. An empty day is a successful empty result."
+
+[[command]]
+path = "research log week"
+mode = "read"
+args = ["week:posint"]
+options = []
+body = "none"
+page = false
+result = ["record"]
+rule = "Return the entire ordered week, including corrections and summary. Missing week returns 3."
+
+[[command]]
+path = "research log today"
+mode = "read"
+args = []
+options = []
+body = "none"
+page = false
+result = ["date","entries[]","day_id?","week?"]
+rule = "Equivalent to log day at the resolved project-local date."
+
+[[command]]
+path = "research log list"
+mode = "read"
+args = []
+options = ["from","to"]
+body = "none"
+page = true
+result = ["date","day_id","week","entry_count","focus?"]
+rule = "Inclusive date range, ascending, no empty days. Reject a reversed range."
+
+[[command]]
+path = "research log timeline"
+mode = "read"
+args = []
+options = ["ref","order","since"]
+body = "none"
+page = true
+result = ["id","day_id","date","event","narrative","recorded_at","refs[]"]
+rule = "Filter by any requested reference. Default commit order then within-day order. Occurrence order uses local day, known instants then unknowns in recording order."
+
+[[command]]
+path = "research log summarize"
+mode = "write"
+args = []
+options = ["week!","input!","expect-revision!"]
+body = "summary"
+page = false
+result = ["id","revision","path"]
+rule = "Edit summary for the selected week revision. Preserve entries. Mark changed membership for review. Never create another day solely for a summary."
+
+[[command]]
+path = "research direction open"
+mode = "read"
+args = []
+options = ["all"]
+body = "none"
+page = true
+result = ["summary"]
+rule = "Same results as list direction. With --all include every status."
+
+[[command]]
+path = "research direction tree"
+mode = "read"
+args = ["target:DIRref"]
+options = ["depth"]
+body = "none"
+page = false
+result = ["nodes[]","edges[]","truncated"]
+rule = "Follow outgoing followups. Show shared descendants once with every incoming path in scope."
+
+[[command]]
+path = "research direction followup"
+mode = "write"
+args = ["parent:DIR"]
+options = ["input!","expect-revision!","slug"]
+body = "direction"
+page = false
+result = ["id","revision","path","parent","parent_revision"]
+rule = "Check parent revision. Create child and parent edge in one transaction."
+
+[[command]]
+path = "research link"
+mode = "write"
+args = ["from:id","relation:relation","to:ref"]
+options = ["expect-revision!"]
+body = "none"
+page = false
+result = ["id","revision","relation","target"]
+rule = "Check FROM revision. Add a permitted forward edge. Already present is a no-op."
+
+[[command]]
+path = "research unlink"
+mode = "write"
+args = ["from:id","relation:relation","to:ref"]
+options = ["expect-revision!","reason!"]
+body = "none"
+page = false
+result = ["id","revision","relation","target"]
+rule = "Check FROM revision. Remove matching edge only if still valid. Already absent is a no-op."
+
+[[command]]
+path = "research source lookup"
+mode = "read"
+args = ["identifier:text"]
+options = []
+body = "none"
+page = true
+result = ["summary","matched_by"]
+rule = "Search locally by exact ID, normalized DOI, URL or repository at version. Never fetch automatically."
+
+[[command]]
+path = "research source duplicates"
+mode = "read"
+args = []
+options = []
+body = "none"
+page = true
+result = ["ids[]","matched_by"]
+rule = "Report groups sharing normalized identifiers with evidence. Never merge implicitly."
+
+[[command]]
+path = "research source verify"
+mode = "write"
+args = ["target:SRC"]
+options = ["input!","expect-revision!"]
+body = "source-check"
+page = false
+result = ["id","revision","verified_parts[]"]
+rule = "Record inspection and access limits against the specified source revision. Preserve previous observations."
+
+[[command]]
+path = "research experiment freeze"
+mode = "write"
+args = ["target:EXP"]
+options = ["expect-revision!","reason"]
+body = "none"
+page = false
+result = ["id","revision","freeze_ref","plan_digest"]
+rule = "Require planned state. Verify and snapshot the experiment and its components under lock. Transition to frozen."
+
+[[command]]
+path = "research experiment fork"
+mode = "write"
+args = ["source:EXPref"]
+options = ["mode!","reason!"]
+body = "none"
+page = false
+result = ["id","revision","derived_from"]
+rule = "Copy a pinned design to draft and increment design version. Clear results, runs, freeze, approvals and used holdout reservations. Link original."
+
+[[command]]
+path = "research experiment compare"
+mode = "read"
+args = ["left:EXPref","right:EXPref"]
+options = []
+body = "none"
+page = false
+result = ["comparison"]
+rule = "Show design, protocol, controls, inputs, uncertainty, deviations and outcomes side by side. Resolve child records at each selected commit."
+
+[[command]]
+path = "research run enqueue"
+mode = "queue"
+args = ["experiment:EXP"]
+options = ["tool!","approval","input"]
+body = "run-input"
+page = false
+result = ["job_id","run_id","status","plan_digest"]
+rule = "Queue a permitted run under the frozen design. Validate parameters, reservation, budgets and hashes. Only one applicable approval may be inferred."
+
+[[command]]
+path = "research run replay"
+mode = "queue"
+args = ["run:RUN"]
+options = ["approval"]
+body = "none"
+page = false
+result = ["job_id","run_id","replay_of","status","plan_digest"]
+rule = "Preview without authority using --dry-run. A real replay requires an explicit matching --approval, otherwise return 6. Create a fresh attempt under the referenced freeze. Refuse drift. Separate output location."
+
+[[command]]
+path = "research run compare"
+mode = "read"
+args = ["left:RUNref","right:RUNref"]
+options = []
+body = "none"
+page = false
+result = ["comparison"]
+rule = "Compare pinned inputs, environment, seed, checks, outputs, exclusions and measurement deltas. Identify incompatible metrics."
+
+[[command]]
+path = "research artifact register"
+mode = "write"
+args = ["experiment:EXP"]
+options = ["input!","expect-revision!"]
+body = "artifact"
+page = false
+result = ["id","revision","manifest_id","path"]
+rule = "Check artifacts component revision. Register AST entry, verify local hash or record remote limitations. Return containing revision and manifest path. Never replace a frozen input."
+
+[[command]]
+path = "research artifact verify"
+mode = "live"
+args = ["target:ASTref"]
+options = []
+body = "none"
+page = false
+result = ["id","accessible","verified","digest?","reason?"]
+rule = "Read-only local integrity check. Mismatch is exit 4. Report inaccessible remote material as unverified without fetching it."
+
+[[command]]
+path = "research results record"
+mode = "write"
+args = ["experiment:EXP"]
+options = ["input!","expect-revision!","reason"]
+body = "results"
+page = false
+result = ["id","revision","outcome"]
+rule = "Check results component revision. Validate all run references, units and undefined observations. Existing reviewed results require an explicit amendment reason."
+
+[[command]]
+path = "research finding evidence"
+mode = "read"
+args = ["target:FNDref"]
+options = ["relation"]
+body = "none"
+page = false
+result = ["evidence[]","replications[]","gaps[]"]
+rule = "Return keyed evidence, exact observations and later checks separately. Filter only original evidence by relation."
+
+[[command]]
+path = "research finding reproduction"
+mode = "read"
+args = ["target:FNDref"]
+options = []
+body = "none"
+page = false
+result = ["finding","recipe","gaps[]"]
+rule = "Render authored steps, checks, prerequisites and frozen references for this claim. No live execution. Resolve evidence through the selected finding revision and never change the recipe."
+
+[[command]]
+path = "research finding reproduce"
+mode = "queue"
+args = ["target:FNDref"]
+options = ["approval"]
+body = "none"
+page = false
+result = ["finding","replication_id","job_id","execution_status","verdict","plan_digest"]
+rule = "Preview the exact claim plan or queue it. Apply companion finding_execution. No IDs on preview. Missing approval never triggers automatic approval."
+
+[[command]]
+path = "research finding replications"
+mode = "read"
+args = ["target:FNDref"]
+options = ["verdict","status","independent"]
+body = "none"
+page = true
+result = ["summary","finding","execution_status","verdict","method","independence"]
+rule = "Newest first across revisions unless pinned. --independent requires reviewed independence. Include counts per revision in page metadata and flag stale attempts. The top-level counts_by_revision table maps revision strings to attempted, matched, independent_matches and disagreed integers."
+
+[[command]]
+path = "research finding replication"
+mode = "read"
+args = ["target:REP"]
+options = ["compare"]
+body = "none"
+page = false
+result = ["record","comparison?"]
+rule = "Show the full manifest, job, observations and verdict. Compare checks by key, preserving incompatible units or revisions as warnings."
+
+[[command]]
+path = "research finding record-replication"
+mode = "write"
+args = ["target:FNDpin"]
+options = ["input!"]
+body = "external-report"
+page = false
+result = ["id","finding","verdict","execution_status"]
+rule = "Import a terminal REP. Verify observed values locally. No queued job, inherited execution trust or automatic scientific acceptance."
+
+[[command]]
+path = "research finding review-replication"
+mode = "write"
+args = ["target:REP"]
+options = ["input!","reason!"]
+body = "replication-review"
+page = false
+result = ["id","replication_ref","independence"]
+rule = "Operator only. Append a DEC pinned to the terminal attempt. Deduplicate evidence groups. Never edit the REP."
+
+[[command]]
+path = "research finding review"
+mode = "write"
+args = ["target:FND"]
+options = ["input!","expect-revision!","reason!"]
+body = "finding-review"
+page = false
+result = ["id","finding","disposition"]
+rule = "Operator only. Append a DEC pinned to the reviewed finding revision and evidence. Do not silently change scientific status."
+
+[[command]]
+path = "research finding classify"
+mode = "write"
+args = ["target:FND","class:class"]
+options = ["decision!","expect-revision!","reason!"]
+body = "none"
+page = false
+result = ["id","revision","path","classification"]
+rule = "Require a matching accepted decision for that revision and classification, including novelty checks. Move atomically without losing backlinks."
+
+[[command]]
+path = "research decision revisit"
+mode = "write"
+args = ["target:DECref"]
+options = ["input!","reason!"]
+body = "decision"
+page = false
+result = ["id","revision","supersedes"]
+rule = "Create a proposed successor pinned to its predecessor without editing prior reasons."
+
+[[command]]
+path = "research concept uses"
+mode = "read"
+args = ["target:CONref"]
+options = []
+body = "none"
+page = true
+result = ["from","relation","to","source_field"]
+rule = "Find exact definition citations, including pinned experiment revisions."
+
+[[command]]
+path = "research synthesis check"
+mode = "read"
+args = []
+options = []
+body = "none"
+page = false
+result = ["report"]
+rule = "Identify unsupported transitions, changed premises and contradictory sources. No automatic promotion."
+
+[[command]]
+path = "research state refresh"
+mode = "write"
+args = []
+options = ["propose!"]
+body = "none"
+page = false
+result = ["id","revision","base_revisions"]
+rule = "Create a PRP from the latest accepted brief and differences. Never change STATE directly."
+
+[[command]]
+path = "research proposal accept"
+mode = "write"
+args = ["target:PRP"]
+options = ["expect-revision!","reason!"]
+body = "none"
+page = false
+result = ["id","revision","decision_ref","changed_ids[]"]
+rule = "Operator only. Verify proposal and every base revision, preview diff using dry-run, then apply atomically with review. Stale proposals must be superseded."
+
+[[command]]
+path = "research proposal reject"
+mode = "write"
+args = ["target:PRP"]
+options = ["expect-revision!","reason!"]
+body = "none"
+page = false
+result = ["id","revision","decision_ref"]
+rule = "Record rejection and preserve the draft."
+
+[[command]]
+path = "research proposal supersede"
+mode = "write"
+args = ["target:PRP"]
+options = ["input!","expect-revision!","reason!"]
+body = "proposal"
+page = false
+result = ["id","revision","supersedes"]
+rule = "Create a pending replacement with fresh bases. Link the prior proposal and retain history."
+
+[[command]]
+path = "research tool register"
+mode = "write"
+args = []
+options = ["input!","slug"]
+body = "tool"
+page = false
+result = ["id","revision","path","trust_state"]
+rule = "Store an untrusted descriptor. Never execute on registration. Updating reviewed code requires fresh approval. Accept slug either as --slug or as a creation-only slug in the input. Require one."
+
+[[command]]
+path = "research tool inspect"
+mode = "live"
+args = ["target:TOOLref"]
+options = []
+body = "none"
+page = false
+result = ["record","digest","trusted","blockers[]"]
+rule = "Compute local pins and report trust and drift without invocation."
+
+[[command]]
+path = "research automation explain"
+mode = "read"
+args = ["target:AUTref"]
+options = []
+body = "none"
+page = false
+result = ["record","dependencies[]"]
+rule = "Describe trigger, filters, limits and dependencies in the selected snapshot."
+
+[[command]]
+path = "research automation enable"
+mode = "write"
+args = ["target:AUT"]
+options = ["expect-revision!","reason!"]
+body = "none"
+page = false
+result = ["id","revision","enabled"]
+rule = "Operator only. Validate dependencies, schedules, exact execution authority, project permission and limits. No retroactive dispatch."
+
+[[command]]
+path = "research automation disable"
+mode = "write"
+args = ["target:AUT"]
+options = ["expect-revision!","reason!"]
+body = "none"
+page = false
+result = ["id","revision","enabled"]
+rule = "Operator only. Prevent future claims. Block pending scheduled instances. Running work uses its snapshot unless canceled or revoked."
+
+[[command]]
+path = "research automation trigger"
+mode = "queue"
+args = ["target:AUT"]
+options = ["input","request-id!"]
+body = "trigger"
+page = false
+result = ["job_id","status","occurrence_key"]
+rule = "Use the same scheduling, validation and deduplication as the daemon. Require enabled automation and applicable trust. Never bypass manual review."
+
+[[command]]
+path = "research automation preview"
+mode = "live"
+args = ["target:AUT"]
+options = ["input"]
+body = "trigger"
+page = false
+result = ["plan","next_occurrences[]","blockers[]","required_approvals[]","plan_digest?","policy_digest?","scope?"]
+rule = "Read-only schedule and execution preview even when disabled. Include occurrence key, plan digest, resource limits and outputs."
+
+[[command]]
+path = "research approve"
+mode = "write"
+args = ["target:ref"]
+options = ["input!","reason!"]
+body = "scope"
+page = false
+result = ["id","revision","target","policy_digest"]
+rule = "Operator only. Resolve reviewed target revision and exact scope in local trust store and project approval. Reject stale digest or broader scope than the preview."
+
+[[command]]
+path = "research revoke"
+mode = "write"
+args = ["target:APR"]
+options = ["reason!"]
+body = "none"
+page = false
+result = ["id","revokes","affected_jobs[]"]
+rule = "Operator only. Append a revocation, block unauthorized launch, request safe interruption of affected running jobs."
+
+[[command]]
+path = "research job events"
+mode = "read"
+args = ["target:JOB"]
+options = []
+body = "none"
+page = true
+result = ["job_id","status","recorded_at","attempt","message"]
+rule = "Ascending attempt and transition order. Redacted diagnostics only."
+
+[[command]]
+path = "research job cancel"
+mode = "control"
+args = ["target:JOB"]
+options = ["reason!"]
+body = "none"
+page = false
+result = ["job_id","status","cancel_requested"]
+rule = "Mark pending work canceled or request owned worker cancellation. Terminal cancellation is a no-op. Never signal unrelated processes."
+
+[[command]]
+path = "research job retry"
+mode = "queue"
+args = ["target:JOB"]
+options = ["reason!"]
+body = "none"
+page = false
+result = ["job_id","parent_job","status"]
+rule = "New job and fresh attempt IDs with a link to the prior attempt. Require a resolved failed, interrupted or canceled job and revalidate all permissions. Never retry uncertain side effects."
+
+[[command]]
+path = "research job resolve"
+mode = "control"
+args = ["target:JOB"]
+options = ["input!","reason!"]
+body = "resolution"
+page = false
+result = ["job_id","status","decision_ref"]
+rule = "Operator only. Attach evidence to an unknown job before any retry. Preserve original observations. Do not execute the job."
+
+[[command]]
+path = "research job wait"
+mode = "live"
+args = ["target:JOB"]
+options = ["timeout-seconds"]
+body = "none"
+page = false
+result = ["job_id","status","run_refs[]","replication_refs[]"]
+rule = "Wait for terminal job or supplied deadline. Zero inspects once. Exit 8 for timeout or unsuccessful execution with ID and state in error. Scientific disagreement remains exit 0. Return 8 with JOB_INTERRUPTED for blocked work only when its attempt was interrupted. Otherwise blocked work stays pending until timeout or resolution."
+
+[[command]]
+path = "research daemon status"
+mode = "live"
+args = []
+options = []
+body = "none"
+page = false
+result = ["online","paused","enabled","active_jobs[]","heartbeat?","next_due?"]
+rule = "Use lease and heartbeat. Offline is exit 0. Include pending control actions. No implied startup."
+
+[[command]]
+path = "research daemon pause"
+mode = "control"
+args = []
+options = ["reason!"]
+body = "none"
+page = false
+result = ["paused","active_jobs[]"]
+rule = "Persist pause immediately. Stop new claims, allow current work to finish. Works offline."
+
+[[command]]
+path = "research daemon resume"
+mode = "control"
+args = []
+options = ["reason!"]
+body = "none"
+page = false
+result = ["paused","enabled"]
+rule = "Clear pause only. Do not enable a disabled scheduler or start a service."
+
+[[command]]
+path = "research daemon stop"
+mode = "control"
+args = []
+options = ["drain","reason!"]
+body = "none"
+page = false
+result = ["online","stop_requested","draining"]
+rule = "Address current lease only. Without drain request safe cancellation of owned jobs, reconcile and exit. With drain finish claimed work without taking more. Offline is a no-op."
+
+[[command]]
+path = "researchd"
+mode = "service"
+args = []
+options = ["root!","check","once","poll-seconds","format","quiet","no-color","help"]
+body = "none"
+page = false
+result = ["mode","state","processed","failed"]
+rule = "--check and --once are exclusive. --poll-seconds only in foreground loop. Check performs no writes. Once drains one bounded authorized pass, returns 8 on failed work. Loop requires daemon_enabled and a lease. All modes honor pause and policy."
+
+[conformance]
+instructions = """
+Make the registry executable as contract tests, independent of the CLI implementation.
+For every canonical path and applicable alias, verify help, a valid fixture, missing
+required arguments, unknown flag rejection, flags in both locations, exact exit class,
+TOML parsing, required response fields and authorized side effects. For each mutation
+verify preview vs commit, no-op and stale cases where applicable. Test human summaries
+and non-interactive agent workflows. Exercise all companion acceptance cases and the
+full walkthrough. Record coverage by command path in the TOML test report.
+"""
+fixture = """
+Each vector runs from an isolated snapshot. Prefix argv with research unless the
+first token is researchd. Insert --format toml once for assertions if absent. Ensure a valid project
+unless stated otherwise. DIR-000001 revision 3 is active. FND-000001 revision 1
+has a valid, complete automated plan but no execution approval. JOB-000001 is
+running with a live lease. Examples ending in .toml refer to synthetic fixtures,
+never a live project. Evaluate exit, changed and any supplied code, keys or assertions.
+A rejected invocation must leave evidence, history, queue and approvals unchanged.
+For replay cases use a completed RUN-000001 with a valid freeze, intact inputs,
+available tool and no execution approval. For the pinned export case retain the
+earlier DIR-000001@2 revision with a question that differs from revision 3.
+"""
+human_session = """
+research commands finding
+research template direction --body-only > direction.toml
+# Fill in the question and hypothesis in the exported TOML.
+research direction create --input direction.toml --dry-run
+research direction create --input direction.toml --request-id memory-idea-1
+research log add --event observation --text 'The groups overlap.' --ref DIR-000001
+research finding evidence FND-000001
+research finding reproduce FND-000001 --dry-run
+# With an existing matching operator approval, enqueue the reviewed plan.
+research finding reproduce FND-000001@1 --approval APR-000001 --request-id check-42
+research job show JOB-000001
+research finding replications FND-000001
+"""
+agent_session = """
+Use the actual IDs, revisions, policy digest and snapshot from responses, never
+example constants. Check return code before reading result. Use --format toml on
+every call. Resolve commands via commands, select the target with list or search,
+then show and save result.record.revision. Export that pin with show ID@REV --body-only.
+Submit the edited writable body on stdin
+with --input -, --expect-revision and a unique --request-id. On a lost response
+repeat the same request. On conflict reread and compare before creating a new intent.
+For a queued attempt poll job show, job wait or job events. Timeout leaves the
+job active. Inspect the REP verdict even when execution status is succeeded.
+Do not infer a scientific conclusion from process exit alone.
+"""
+
+[[example]]
+name = "Ordinary list response with a continuation"
+body = '''
+ok = true
+command = "list"
+changed = false
+project_uuid = "38646df3-7f81-4f1e-b4bd-ed075f46d613"
+snapshot = "TXN-000041"
+next_cursor = "opaque-example"
+warnings = []
+
+[[items]]
+id = "DIR-000001"
+kind = "direction"
+title = "Regenerative memory"
+revision = 3
+status = "active"
+path = "directions/DIR-000001-regenerative-memory.toml"
+'''
+
+[[example]]
+name = "Expected revision mismatch"
+body = '''
+ok = false
+command = "edit"
+changed = false
+project_uuid = "38646df3-7f81-4f1e-b4bd-ed075f46d613"
+warnings = []
+
+[[errors]]
+code = "REVISION_CONFLICT"
+id = "DIR-000001"
+field = "revision"
+expected = 2
+actual = 3
+message = "The direction changed after you read it."
+recovery = "Run research diff DIR-000001@2 DIR-000001@3 before reapplying your change."
+'''
+
+[[example]]
+name = "Log append via --input -"
+body = '''
+event = "observation"
+narrative = "The two groups overlapped in this sample."
+observations = ["At least one measurement was shared."]
+uncertainties = ["The present observation does not establish equivalence."]
+refs = ["DIR-000001"]
+'''
+
+[[example]]
+name = "Enqueue receipt with a pending verdict"
+body = '''
+ok = true
+command = "finding reproduce"
+changed = true
+project_uuid = "38646df3-7f81-4f1e-b4bd-ed075f46d613"
+transaction = "TXN-000042"
+changed_paths = ["replications/FND-000001/REP-000001.toml", "jobs/JOB-000002.toml"]
+warnings = []
+
+[result]
+finding = "FND-000001@1"
+replication_id = "REP-000001"
+job_id = "JOB-000002"
+execution_status = "queued"
+verdict = "pending"
+plan_digest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+'''
+
+[[example]]
+name = "Preview of a complete finding awaiting operator approval"
+body = '''
+ok = true
+command = "finding reproduce"
+changed = false
+project_uuid = "38646df3-7f81-4f1e-b4bd-ed075f46d613"
+warnings = []
+
+[result]
+action = "finding reproduce"
+finding = "FND-000001@1"
+readiness = "ready"
+runnable = false
+blockers = ["Execution needs operator approval."]
+required_approvals = ["FND-000001@1"]
+effects = ["Queue one claim check and record its attempt."]
+paths = ["jobs/<JOB>.toml", "replications/FND-000001/<REP>.toml"]
+base_revisions = { FND-000001 = 1, TOOL-verifier = 1 }
+plan_digest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+policy_digest = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+inputs = ["AST-000001@1"]
+tools = ["TOOL-verifier@1"]
+outputs = ["row_count"]
+limits = { wall_seconds = 30, output_bytes = 65536 }
+next_action = "Have an operator review result.scope and the pinned inputs."
+
+[result.scope]
+target = "FND-000001"
+target_revision = 1
+scope = "Verify row count"
+policy_digest = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+allowed_inputs = ["AST-000001@1"]
+parameter_bounds = {}
+limits = { wall_seconds = 30, output_bytes = 65536 }
+max_uses = 1
+
+[result.criteria]
+success = "Exactly four rows."
+failure = "A different row count."
+inconclusive = "The input cannot be read."
+
+[[result.steps]]
+order = 1
+action = "Count rows in the fixture."
+operation = "analyze"
+tool_ref = "TOOL-verifier@1"
+evidence_keys = ["sample"]
+inputs = ["AST-000001@1"]
+outputs = ["row_count"]
+check = "Return one nonnegative integer from the verified input."
+
+[[result.checks]]
+key = "rows"
+role = "claim"
+metric = "row_count"
+unit = "rows"
+comparison = "equal"
+value = 4
+rationale = "The fixture claims exactly four data rows."
+'''
+
+[[case]]
+name = "alias"
+argv = ["direction","list","--limit","1"]
+exit = 0
+expect = "Canonical command is list. Return the first open direction and a stable snapshot."
+
+[[case]]
+name = "stdin"
+argv = ["log","add","--input","-","--request-id","note-7"]
+exit = 0
+expect = "Pipe the log append example. Repeat the request and assert one LOG ID, one DAY and the same transaction."
+
+[[case]]
+name = "invalid-log"
+argv = ["log","add","--text","Missing type"]
+exit = 2
+code = "USAGE"
+expect = "No journal file created."
+
+[[case]]
+name = "duplicate-option"
+argv = ["list","direction","--limit","4","--limit","5"]
+exit = 2
+code = "INVALID_OPTION"
+expect = "No silent override."
+
+[[case]]
+name = "missing-record"
+argv = ["show","DIR-999999"]
+exit = 3
+code = "NOT_FOUND"
+expect = "Valid syntax, absent ID."
+
+[[case]]
+name = "graph-cycle"
+argv = ["link","DIR-000001","followups","DIR-000001","--expect-revision","3"]
+exit = 4
+code = "CYCLE"
+expect = "Reject self ancestry."
+
+[[case]]
+name = "stale-edit"
+argv = ["direction","edit","DIR-000001","--input","edit.toml","--expect-revision","2"]
+exit = 5
+code = "REVISION_CONFLICT"
+expect = "Use a valid direction body and report current revision 3."
+
+[[case]]
+name = "claim-preview"
+argv = ["finding","reproduce","FND-000001","--dry-run"]
+exit = 0
+expect = "Return runnable=false, digest, blockers and approval scope. No REP or job."
+
+[[case]]
+name = "missing-trust"
+argv = ["finding","reproduce","FND-000001"]
+exit = 6
+code = "APPROVAL_REQUIRED"
+expect = "Never infer trust from the actor or recipe."
+
+[[case]]
+name = "recovery"
+argv = ["recover"]
+exit = 7
+code = "RECOVERY_CONFLICT"
+expect = "Use an operator fixture with unknown bytes during recovery. Preserve all conflicting files."
+
+[[case]]
+name = "timeout"
+argv = ["job","wait","JOB-000001","--timeout-seconds","0"]
+exit = 8
+code = "WAIT_TIMEOUT"
+expect = "The job remains running. No cancellation or retry."
+
+[[case]]
+name = "future"
+argv = ["edit","DIR-000001","--input","edit.toml","--expect-revision","3"]
+exit = 9
+code = "UNSUPPORTED_SCHEMA"
+expect = "Use a project with an unsupported future schema."
+
+[[case]]
+name = "worker-mode"
+argv = ["researchd","--root","./research","--check","--once"]
+exit = 2
+code = "USAGE"
+expect = "Never claim a job when contradictory modes are given."
+
+[[case]]
+name = "worker-check"
+argv = ["researchd","--root","./research","--check"]
+exit = 0
+expect = "No scheduler advance, writes or service lease."
+
+[[case]]
+name = "correction"
+argv = ["log","correct","LOG-000001","--reason","Corrected unit","--text","Count per population"]
+exit = 0
+expect = "Use a fixture with LOG-000001 on an earlier date. The original remains readable."
+
+[[case]]
+name = "conflicting-key"
+argv = ["log","add","--text","Changed","--event","question","--request-id","note-7"]
+exit = 5
+code = "REQUEST_CONFLICT"
+expect = "Preload the committed stdin vector receipt."
+
+[[case]]
+name = "historical-write"
+argv = ["--as-of","TXN-000002","edit","DIR-000001","--input","edit.toml","--expect-revision","3"]
+exit = 2
+code = "INVALID_OPTION"
+expect = "Never mutate a historical view."
+
+[[case]]
+name = "machine-error"
+argv = ["--format","toml","finding","reproduce","--unrecognized"]
+exit = 2
+code = "INVALID_OPTION"
+expect = "One error document. No machine-mode usage banner before it."
+
+[[case]]
+name = "wrong-owner"
+argv = ["results","record","EXP-000001","--input","results.toml","--expect-revision","4"]
+exit = 5
+code = "REVISION_CONFLICT"
+expect = "Use summary revision 4, results revision 1 and a valid body. Check revision 1."
+
+[[case]]
+name = "manual-plan"
+argv = ["finding","reproduce","FND-000001"]
+exit = 4
+code = "INCOMPLETE_PLAN"
+expect = "Substitute a manual-only finding. Return checklist guidance without launching a process."
+
+[[case]]
+name = "replay-preview"
+argv = ["run","replay","RUN-000001","--dry-run"]
+exit = 0
+expect = "Return runnable=false, scope, policy_digest and plan_digest. Allocate no run or job and leave approval use counts unchanged."
+
+[[case]]
+name = "replay-missing-approval"
+argv = ["run","replay","RUN-000001"]
+exit = 6
+code = "APPROVAL_REQUIRED"
+expect = "Refuse actual dispatch. Neither the original run nor its prior approval authorizes a new execution."
+
+[[case]]
+name = "pinned-export"
+argv = ["direction","show","DIR-000001@2","--body-only"]
+exit = 0
+expect = "Return a standalone editable TOML document with the revision 2 question. No envelope, IDs, revision, lifecycle or managed keys. Validate against payload/edit/direction."
+
+[[case]]
+name = "qualified-template"
+argv = ["template","payload/create/experiment","--body-only"]
+exit = 0
+expect = "Return one draft TOML bundle with experiment and protocol tables. Exclude generated results, IDs and freeze. Validate it in draft mode."

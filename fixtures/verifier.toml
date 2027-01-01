@@ -1,0 +1,15 @@
+title = "Describe title"
+executable = "builtin:verifier"
+arguments = []
+cwd = "."
+version = "Describe version"
+executable_sha256 = "d8df9f1bc28aec9d64c4ee6a89dd68d91223e9ddd8b83ae0833ad2628d308725"
+input_schema = "none"
+network = false
+idempotent = true
+purpose = "Describe purpose"
+acceptable_exit_codes = [0]
+
+[resource_limits]
+output_bytes = 65536
+wall_seconds = 30
