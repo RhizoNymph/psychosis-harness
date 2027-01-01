@@ -422,6 +422,10 @@ def query(s, a, env):
         return s.history[r.get("owner_id", r["id"])][::-1]
     if c == "changes":
         return changes(s, f["since"])
+    if c == "restart":
+        from .restart import restart
+
+        return restart(s)
     if c == "brief":
         state = s.resolve("STATE")
         return {

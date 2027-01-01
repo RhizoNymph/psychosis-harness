@@ -186,6 +186,11 @@ def demo(verbose=False):
         job = command(cmd + " --approval " + grant["id"] + " --request-id summary-test")
         command("researchd --root research --once")
         command("job wait " + job["job_id"] + " --timeout-seconds 0")
+        summary = command("restart")
+        assert summary["jobs"]["by_status"]["succeeded"] == 1
+        assert summary["unresolved"]["pending_results"]["count"] == 2
+        assert summary["pending_reviews"]["count"] == 0
+        assert summary["recent_log"]["count"] == 0
         run = command("run show " + job["run_id"])["record"]
         assert run["observations"][0]["value"] == 4.0
         out = command("run outputs " + run["id"])["items"][0]
