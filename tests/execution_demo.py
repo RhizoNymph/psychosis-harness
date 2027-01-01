@@ -9,6 +9,7 @@ import tomllib
 import venv
 from pathlib import Path
 
+import tomli_w
 import tomlkit
 
 BASE = Path(__file__).resolve().parents[1]
@@ -18,11 +19,12 @@ def install(root):
     app = root / "app"
     venv.EnvBuilder(with_pip=False, symlinks=True).create(app / ".venv")
     site = next((app / ".venv/lib").glob("python*/site-packages"))
-    shutil.copytree(
-        Path(tomlkit.__file__).parent,
-        site / "tomlkit",
-        ignore=shutil.ignore_patterns("__pycache__"),
-    )
+    for package in (tomlkit, tomli_w):
+        shutil.copytree(
+            Path(package.__file__).parent,
+            site / package.__name__,
+            ignore=shutil.ignore_patterns("__pycache__"),
+        )
     shutil.copytree(
         BASE / "notebook_cli",
         app / "notebook_cli",

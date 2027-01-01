@@ -12,6 +12,7 @@ from .contract import (
     Error,
     dump,
     fingerprint,
+    generated,
     help_for,
     parse,
     parse_doc,
@@ -489,7 +490,7 @@ def main(service=False):
         status = e.status
     if machine:
         sys.stdout.write(
-            dump(
+            generated(
                 env["result"]
                 if (f.get("body-only") or f.get("scope-only")) and not status
                 else env

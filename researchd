@@ -1,3 +1,8 @@
 #!/bin/sh
-base=$(dirname "$(realpath "$0")")
-exec "$base/.venv/bin/python" -I -c 'import sys; sys.path.insert(0,sys.argv.pop(1));from notebook_cli.main import main;sys.exit(main(sys.argv.pop(1)=="researchd"))' "$base" "$(basename "$0")" "$@"
+script=$0
+case "$script" in
+    /*) if [ -L "$script" ]; then script=$(realpath -- "$script") || exit 1; fi ;;
+    *) script=$(realpath -- "$script") || exit 1 ;;
+esac
+base=${script%/*}
+exec "$base/.venv/bin/python" -I -c 'import sys; sys.path.insert(0,sys.argv.pop(1));from notebook_cli.main import main;sys.exit(main(sys.argv.pop(1)=="researchd"))' "$base" "${0##*/}" "$@"

@@ -13,8 +13,8 @@ import time
 import tomllib
 from pathlib import Path
 
-from .contract import digest, dump, fingerprint, parse_doc, require
-from .execution import TYPES, exact, runner, verified_bytes
+from .contract import digest, dump, fingerprint, generated, parse_doc, require
+from .execution import TYPES, exact, runner, verified_bytes, verified_input
 from .storage import sync, write
 
 
@@ -57,7 +57,30 @@ def read_regular(p, cap):
 def shape(data, spec):
     media = spec["media_type"]
     if media == "text/csv":
-        rows = csv.reader(io.StringIO(data.decode()), strict=True)
+        text = data.decode()
+        # Simple one-column files need no per-row Python objects. A newline
+        # in every full half-limit block guarantees no field exceeds the CSV
+        # limit. Delegate long fields and all CSV syntax to the strict reader.
+        block = csv.field_size_limit() // 2
+        if (
+            text
+            and block > 0
+            and not text.startswith("\n")
+            and not any(c in text for c in (",", '"', "\r", "\n\n"))
+            and all(
+                text.find("\n", i, i + block) >= 0
+                for i in range(0, len(text) - block + 1, block)
+            )
+        ):
+            end = text.find("\n")
+            header = [text if end < 0 else text[:end]]
+            require(
+                header == spec.get("columns", header),
+                "CSV shape mismatch",
+                "JOB_FAILED",
+            )
+            return
+        rows = csv.reader(io.StringIO(text), strict=True)
         header = next(rows, [])
         require(
             header
@@ -84,7 +107,11 @@ def prepare(s, m, step, work, products):
     inputs = []
     for spec in a["inputs"]:
         ref = step["input_bindings"][spec["name"]]
-        data = products[ref] if ref in products else verified_bytes(s, ref)
+        if ref in products:
+            data = products[ref]
+            sha256 = digest(data)
+        else:
+            data, sha256 = verified_input(s, ref)
         shape(data, spec)
         path = "inputs/" + spec["path"]
         (work / path).write_bytes(data)
@@ -93,7 +120,7 @@ def prepare(s, m, step, work, products):
                 "name": spec["name"],
                 "path": path,
                 "media_type": spec["media_type"],
-                "sha256": digest(data),
+                "sha256": sha256,
                 "bytes": len(data),
             }
         )
@@ -111,6 +138,7 @@ def prepare(s, m, step, work, products):
         req["condition"] = m["cell"]["condition"]
         if a["seed_mode"] == "explicit":
             req["seed"] = m["cell"]["seed"]
+    # Keep the existing wire format for pinned executables.
     (work / "request.toml").write_text(dump(req))
     files = ["outputs/result.toml"] + ["outputs/" + x["path"] for x in a["outputs"]]
     for path in [*files, "scratch/data"]:
@@ -359,7 +387,7 @@ def execute(s, j, control, progress):
             "peak_bytes": max(x["peak_bytes"] for x in progress),
         },
     }
-    write(temp / "receipt.toml", dump(receipt).encode())
+    write(temp / "receipt.toml", generated(receipt).encode())
     for p in temp.rglob("*"):
         if p.is_file():
             p.chmod(0o400)

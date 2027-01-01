@@ -5,7 +5,7 @@ import uuid
 from zoneinfo import ZoneInfo
 
 from . import backend, legacy
-from .contract import Error, dt, dump, fingerprint, require
+from .contract import Error, dt, fingerprint, generated, require
 from .domain import create, validate
 from .jobs import (
     MAINTENANCE,
@@ -18,7 +18,7 @@ from .jobs import (
 )
 from .journal import append
 from .science import artifact, evaluate
-from .storage import Store, lock, pending, pin, replay, safe, write
+from .storage import Store, lock, pending, pin, replay, safe, snapshot_parser, write
 
 
 def schedule(s):
@@ -114,7 +114,7 @@ def schedule(s):
 
 
 def verify(s, j):
-    require(not s.drift(), "Unadopted changes", "INPUT_DRIFT")
+    # load() already checked drift under this same writer lock.
     m = j["trigger_snapshot"]
     require(
         m.get("version", 1) in (1, 2),
@@ -306,6 +306,7 @@ def service(root, f, env, clock):
     processed = 0
     failures = []
     stopping = False
+    parse = snapshot_parser()
 
     def stop(*args):
         nonlocal stopping
@@ -315,26 +316,22 @@ def service(root, f, env, clock):
         for stage in pending(root):
             require(mode != "check", "Pending transaction", "RECOVERY_REQUIRED")
             replay(root, stage)
-        s = Store(root, clock(), f, "researchd")
+        s = Store(root, clock(), f, "researchd", parse=parse)
         env.update(project_uuid=s.uuid)
         require(not s.drift(), "Notebook has manual changes", "INPUT_DRIFT")
         return s
 
-    with lock(root):
-        s = load()
-        validate(s)
-        if mode == "check":
+    if mode == "check":
+        with lock(root):
+            s = load()
+            validate(s)
             return {
                 "mode": mode,
                 "state": "paused" if daemon_state(s)["paused"] else "ready",
                 "processed": 0,
                 "failed": 0,
             }
-        require(
-            mode == "once" or s.project["daemon_enabled"],
-            "Foreground loop disabled",
-            "NOT_AUTHORIZED",
-        )
+    first_pass = True
     with lock(root / "jobs", lease=True):
         if mode == "loop":
             for sig in [signal.SIGTERM, signal.SIGINT]:
@@ -342,9 +339,17 @@ def service(root, f, env, clock):
         while not stopping:
             with lock(root):
                 s = load()
+                if first_pass:
+                    validate(s)
+                    require(
+                        mode == "once" or s.project["daemon_enabled"],
+                        "Foreground loop disabled",
+                        "NOT_AUTHORIZED",
+                    )
+                    first_pass = False
                 write(
                     safe(root, "generated/heartbeat.toml"),
-                    dump({"lease": lease, "heartbeat": s.now}).encode(),
+                    generated({"lease": lease, "heartbeat": s.now}).encode(),
                 )
                 state = daemon_state(s)
                 if state["stop_requested"]:
@@ -459,7 +464,7 @@ def service(root, f, env, clock):
                                     persist(snapshot, env)
                                 write(
                                     safe(root, "generated/heartbeat.toml"),
-                                    dump(
+                                    generated(
                                         {"lease": lease, "heartbeat": snapshot.now}
                                     ).encode(),
                                 )

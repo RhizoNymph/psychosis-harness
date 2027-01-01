@@ -49,7 +49,7 @@ TARGETS = {
     "active_experiments": "experiment",
     "important_findings": "finding",
 }
-ANY = [
+ANY = {
     "refs",
     "review_refs",
     "evidence",
@@ -72,7 +72,7 @@ ANY = [
     "input_refs",
     "output_artifacts",
     "input_artifacts",
-]
+}
 ACYCLIC = {"followups", "superseded_by", "supersedes", "depends_on", "derived_from"}
 
 
@@ -134,6 +134,8 @@ def links(r, d, path=""):
             continue
         if k == "items" and r["kind"] == "artifacts":
             continue
+        if not isinstance(v, (dict, list)) and k not in TARGETS and k not in ANY:
+            continue
         for j, x in enumerate(v if isinstance(v, list) else [v]):
             p = path + k + (f"[{j}]" if isinstance(v, list) else "")
             if isinstance(x, dict):
@@ -182,6 +184,9 @@ def links(r, d, path=""):
 def edges(s, validate=False):
     rows = []
     groups = {}
+    # The graph cannot change during this validation pass. Resolve each
+    # target once per required kind, retaining revision pins in the key.
+    resolved = set()
     for r in entities(s):
         seen = set()
         for edge, k, x in links(r, r):
@@ -204,7 +209,9 @@ def edges(s, validate=False):
                     require("@" in x, "Pin concept definition revisions")
                 if k == "retry_of" and r["kind"] == "run":
                     kind = "run"
-                s.resolve(x, kind)
+                if (x, kind) not in resolved:
+                    s.resolve(x, kind)
+                    resolved.add((x, kind))
                 if k in LINKS.get(r["kind"], "").split():
                     require((k, x) not in seen, "Duplicate edge")
                     seen.add((k, x))

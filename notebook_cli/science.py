@@ -4,16 +4,7 @@ from .contract import require
 from .schema import check, fields
 
 
-def artifact(s, b, register=False):
-    if not b.get("path"):
-        require(
-            b.get("uri")
-            and (b.get("version") or b.get("sha256") or b.get("missing_reason")),
-            "Remote evidence needs version or limitation",
-        )
-        if register:
-            b["id"] = s.alloc("AST")
-        return {"accessible": False, "verified": False, "reason": "Remote citation"}
+def artifact_path(s, b):
     path = Path(b["path"])
     workspace = s.root.parent
     require(
@@ -27,6 +18,20 @@ def artifact(s, b, register=False):
         require(not p.is_symlink(), "Unsafe artifact symlink", "UNTRUSTED_PATH")
     require(not p.is_relative_to(s.root), "Artifact within notebook", "UNTRUSTED_PATH")
     require(p.is_file(), "Artifact missing", "INPUT_DRIFT")
+    return p
+
+
+def artifact(s, b, register=False):
+    if not b.get("path"):
+        require(
+            b.get("uri")
+            and (b.get("version") or b.get("sha256") or b.get("missing_reason")),
+            "Remote evidence needs version or limitation",
+        )
+        if register:
+            b["id"] = s.alloc("AST")
+        return {"accessible": False, "verified": False, "reason": "Remote citation"}
+    p = artifact_path(s, b)
     import hashlib
 
     with p.open("rb") as stream:

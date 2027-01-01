@@ -8,7 +8,7 @@ import struct
 
 from . import storage
 from .contract import CLI, digest, fingerprint, require
-from .science import artifact
+from .science import artifact_path
 from .storage import pin
 
 BACKEND = "linux-static-v1"
@@ -118,21 +118,27 @@ def static_elf(data):
     )
 
 
-def verified_bytes(s, ref):
+def verified_input(s, ref):
     item = s.resolve(ref, "artifact")
     require(
-        "@" in ref and item.get("bytes", 0) <= 64 * 1024**2 and item.get("path"),
+        "@" in ref and 0 <= item.get("bytes", 0) <= 64 * 1024**2 and item.get("path"),
         "Use a pinned local artifact up to 64 MiB",
     )
-    artifact(s, item)
-    data = (s.root.parent / item["path"]).read_bytes()
+    # Verify the exact buffer used by the caller, even if the file changed
+    # size after registration. Do not pre-hash it in a separate pass.
+    with artifact_path(s, item).open("rb") as stream:
+        data = stream.read(item["bytes"] + 1)
     require(
         len(data) == item["bytes"] and digest(data) == item["sha256"],
         "Staging integrity mismatch",
         "INPUT_DRIFT",
         id=ref,
     )
-    return data
+    return data, item["sha256"]
+
+
+def verified_bytes(s, ref):
+    return verified_input(s, ref)[0]
 
 
 def descriptor(s, t, verify=True):
