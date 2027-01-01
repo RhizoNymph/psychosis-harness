@@ -40,7 +40,7 @@ def artifact(s, b, register=False):
 
 
 STEP = fields(
-    "order! integer, action!, evidence_keys[], after[{}], operation! = inspect|analyze|replay|evaluate|manual, tool_ref?, parameters{}, inputs[], outputs[], check!, protocol_ref?, run_ref?"
+    "name?, input_bindings{}, order! integer, action!, evidence_keys[], after[{}], operation! = inspect|analyze|replay|evaluate|manual, tool_ref?, parameters{}, inputs[], outputs[], check!, protocol_ref?, run_ref?"
 )
 CHECK = fields(
     "key!, metric!, unit!, role! = claim|diagnostic, comparison! = equal|absolute|range|greater-than|less-than|review, value?, other_metric?, absolute_tolerance? number, lower? number, upper? number, rationale!"

@@ -17,6 +17,7 @@ from .contract import REF, SLUG, SPEC, Error, digest, dump, require
 from .schema import CATEGORIES, SCHEMAS, schema, template
 
 PREFIX = {
+    "campaign": "CMP",
     "direction": "DIR",
     "experiment": "EXP",
     "finding": "FND",
@@ -35,6 +36,7 @@ SYN = {
     "UNKNOWNS": "unknowns",
 }
 DIRECTORIES = [
+    "campaigns",
     "logs",
     "directions",
     "experiments",
@@ -444,7 +446,7 @@ class Store:
             require(re.fullmatch(SLUG, slug), "Invalid slug")
             path = (
                 f"{folder}/{i}-{slug}.toml"
-                if k not in ("job", "approval")
+                if k not in ("job", "approval", "campaign")
                 else f"{folder}/{i}.toml"
             )
         r = {

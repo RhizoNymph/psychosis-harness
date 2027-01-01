@@ -1,0 +1,678 @@
+# Implementation handoff for RhizoNymph/psychosis-harness
+[handoff]
+title = "Driving computational experiments from research and researchd"
+status = "proposed"
+version = "0.1.0"
+baseline = ["CLI-SPEC.toml 1.2.0", "RESEARCH-SPEC.toml 1.2.0", "psychosis-harness 0.1.0"]
+target = "RhizoNymph/psychosis-harness"
+objective = """
+A researcher should be able to hand a colleague a frozen experiment ID, a bounded
+execution plan and the referenced materials. The colleague can inspect what will
+run, authorize it locally, recover from interruption, and trace a plotted number
+back to a specific output, input set, program, environment and independent unit.
+Adding another model must require no change to the harness.
+"""
+scope = """
+Implement in the harness repository. This document proposes additive changes to
+the bundled contracts. It does not authorize any scientific run or policy change.
+Develop against disposable projects and synthetic fixtures. Never modify the live
+abiogenesis notebook, enroll its tools, start its daemon or use its research data
+in tests. Do not require a model provider, network, Git or a particular model language.
+Keep the existing operator and agent manuals, registry, templates, fixtures and
+test report synchronized with each shipped increment. Mark unsupported features
+explicitly in discovery. An example below describes the target interface.
+"""
+first_delivery = """
+One complete, offline, single-run path from a reviewed local tool and frozen protocol
+to a verified output artifact and a proposed results body. Demonstrate a second
+unrelated tool using only descriptors and fixture code. Then add bounded sets of
+runs, independent evaluation and resumable campaigns. Preserve existing commands.
+"""
+
+[ownership]
+research = """
+Own authoring, schemas, graph and evidence references, stable IDs, immutable
+revisions, freeze, deterministic expansion, previews, trust checks, admission,
+comparison, status, review, exports and operator recovery. Expose every productive
+action in human and TOML modes with the same validation and no interactive dependency.
+An agent should never need to edit history, job files or generated indexes.
+"""
+researchd = """
+Claim authorized work, stage verified bytes, launch through an execution backend,
+supervise resource use, collect outputs, verify completion and publish receipts.
+Handle retries, cancellation, dependencies and recovery durably. Keep the existing
+single-worker default. Neither an API server nor a running daemon is needed to
+inspect, plan, authorize, enqueue, validate, compare or read historical work.
+"""
+project_code = """
+Keep simulations, domain-specific parsers, stochastic models, statistical estimators,
+figures and specialized evaluators in versioned project code. A small reviewed
+adapter may translate a program's native interface to the file contract below.
+A build, if needed, is a separately authorized, bounded step producing a hashed
+artifact. Prefer a prebuilt pinned executable or packaged interpreter environment
+for the first release. Never build or install dependencies during preview.
+"""
+researcher = """
+The researcher chooses the question, alternatives, independent unit, controls,
+budgets, estimands, stopping rules and interpretation. Agents may author drafts,
+inspect gaps, request runs within existing authority and propose followups.
+Operators control trust and sensitive evidence. Scientific reviewers decide
+adequacy, independence, novelty, claim status and changes to accepted knowledge.
+Do not put a model loop, paper scraper, statistical notebook, shell, cluster manager
+or automatic theory selection into the core CLI.
+"""
+
+[implementation_map]
+baseline = """
+At the inspected baseline jobs.supported permits a short built-in list.
+jobs.plan synthesizes a row_count step for runs and rejects seed selection.
+worker.measurements knows specific CSV columns and cohorts. update_attempt infers
+units from metric names and marks run checks from process status. These are the
+first seams to replace. Existing synthetic fixtures must remain reproducible.
+"""
+modules = [
+ "contract.py and schema.py • extend command discovery, typed payloads, templates, enums and errors together.",
+ "domain.py and graph.py • freeze execution dependencies, connect outputs to their actual owners and validate multi-experiment evidence.",
+ "jobs.py • share one pure resolver across runs, replays, findings, automation and campaigns. Separate resolution from permission and dispatch.",
+ "worker.py • retain scheduling and leases. Delegate launch and collection to backends. Never hold the project lock during process execution.",
+ "science.py • consume declared measurements, units and check definitions. Keep deterministic comparisons independent of the runner.",
+ "storage.py and journal.py • publish immutable attempt metadata, artifact pointers, history and concise entries atomically.",
+ "queries.py and migration.py • provide diagnostics, compatibility checks and provenance-preserving upgrades.",
+ "tests/contract.py, tests/demo.py and test-report.toml • report behavioral coverage separately from parser coverage."
+]
+compatibility = """
+Keep the two bundled spec versions equal. Add optional fields and versioned
+execution manifests. Continue reading v1 notebooks and interpreting old manifests
+under their original semantics. Never reinterpret an old built-in as an external
+program. A historical run missing pins stays readable with explicit replay gaps.
+Unknown future contracts fail closed. Preserve original pinned bytes on migration.
+"""
+
+[workflow]
+operator_story = """
+1. Create a direction and experimental bundle. Register native materials as AST
+records with exact paths, sizes and hashes. Register an untrusted descriptor.
+2. Inspect capabilities, validate the descriptor, bind typed steps and outputs to
+the protocol, then preview the freeze. Resolve every missing prerequisite.
+3. Freeze once. Preview the exact run and export its proposed scope. An operator
+reviews the complete plan and policy independently. Grant a limited approval.
+4. Submit with a stable request key. Receive JOB and RUN IDs immediately. A separate
+worker can then claim the request. A disconnected client can resume from the IDs.
+5. Inspect events, usage, measurements and artifacts. Compare to controls and
+replays. Draft results from a pinned selection and review exclusions and uncertainty.
+6. Commit results with the results component revision. Link a bounded finding to
+the exact evidence slice and its own reproduction procedure. Review separately.
+"""
+failure_paths = """
+A missing design fact sends the user back to the editable protocol. After freeze,
+change the design by forking. Missing capability or authority blocks dispatch.
+A lost response calls for the same request key. Uncertain completion calls for
+reconciliation. A valid negative or inconclusive result calls for scientific review.
+None of these paths should silently change parameters, expand authority, replace a
+seed, remove an observation or overwrite prior evidence.
+"""
+
+[execution]
+binding = """
+Add protocol.execution with interface_version, steps, output declarations and
+optional evaluator pins. Bind each step to a tool revision, input artifact pins
+or named predecessor outputs, validated parameters and declared products. Use the
+same step resolver for finding recipes. Preserve their existing evidence_keys and
+after semantics. A single step is the default. Require an acyclic, ordered graph,
+unique names and exact input/output type matches. Publish a typed boundary between
+steps so a consumer cannot discover other data by scanning a shared directory.
+"""
+freeze = """
+Extend domain.freeze to seal the complete graph before authorizing a real program.
+Include the exact design and protocol revisions, input and code hashes, adapter,
+runtime and dependency identity, backend requirements, evaluator and scoring rules,
+seed allocation, independent-unit keys, holdout reservations, limits, controls,
+stopping rules, output schema and tolerances. Resolve nested AST pins through their
+owning manifest revision. Keep produced artifacts separate from sealed inputs.
+For confirmatory work freeze the population, inclusion rules, missingness policy,
+sample size or precision rule, multiplicity policy and planned contrasts.
+A free-text seed_plan alone cannot authorize stochastic execution.
+"""
+digests = """
+Specify one versioned canonical encoding with test vectors in the contract. Reuse
+the existing fingerprint code for v1. Distinguish the design digest, the resolved
+plan digest for a particular selection, and the policy digest binding that plan
+to project identity, trusted backend profile, permissions, budgets and use count.
+Include exact file hashes in addition to semantic fields. Exclude generated IDs,
+wall-clock values and scratch paths from reproducibility identity. Preserve array
+order, scalar types, units and explicit seed selections. A change in code, runtime,
+data, scoring, bounds or visibility invalidates affected approvals. Recheck before
+claim and launch. Store the exact resolved manifest on the job and the attempt.
+"""
+preview = """
+Use the same resolver for preview, submission and verification. Return runnable,
+blockers with codes and remediation, immutable pins, steps, selected parameters,
+seed ownership, outputs, effective limits, worst-case resource reservations,
+prospective paths, missing capabilities, digests and approval scope. Distinguish
+a valid blocked preview from malformed input. No ID reservation, tool execution,
+build, network access, artifact creation, policy consumption or project writes.
+Offer a standalone scope export for an executable plan even if approval is absent.
+Never include a secret, credential, hidden label or raw holdout in an export.
+"""
+authorization = """
+Retain the external operator policy and project approval record. A repository,
+descriptor, actor string, imported file or agent cannot grant authority. Show code
+identity, mounts, allowed writes, budget and scope changes before review. Bind
+approval to canonical root and UUID. Reserve use atomically with admission and
+check expiry and revocation immediately before launch. Identical retries of the
+same submission return the original receipt without using another grant. Refuse
+ambiguous authority. A scope export is inert data. Never auto-edit the trust file.
+"""
+
+[backend]
+interface = """
+Define capabilities(), resolve(), prepare(), start(), poll(), cancel(), collect()
+and reconcile() with typed results. Keep built-ins behind the same boundary.
+Implement one offline Linux backend for reviewed local compute. Choose and document
+the concrete isolation mechanism, supported host configurations and tests. Report
+enforceable guarantees separately from measurements or best-effort checks.
+When a required control is unavailable, block before launch with LIMIT_UNSUPPORTED.
+Never silently fall back to an unrestricted subprocess or a different runtime.
+"""
+isolation = """
+Use an operator-installed runtime profile pinned by digest. Resolve the executable
+inside that profile and verify its actual bytes, interpreter, imported code and
+dependency closure. A hash of an executable's name is insufficient. Use fixed
+argument vectors without a shell. Pass variable parameters only as typed data.
+Use a clean environment, explicit locale and timezone, private working directory,
+no inherited credentials or operator handles, no network and no notebook access.
+Mount only verified, immutable inputs and code read-only. Give each step private
+scratch and output directories. Refuse traversal, unexpected links, devices and
+unbounded writes. Do not follow output links when collecting. Stage from verified
+file handles or immutable copies and recheck identity at publication.
+"""
+limits = """
+Support positive integer wall_seconds, cpu_seconds, memory_bytes, processes,
+scratch_bytes, output_bytes and log_bytes with documented accounting. Cap total
+descendant usage. Apply the tightest project, profile, approval, protocol and
+request bound. Track cumulative campaign budgets separately. Enforce hard limits
+during execution. Bound stdout and stderr independently of the measurement file.
+Truncate diagnostics with a visible marker and byte counts. A scientific artifact
+exceeding its limit fails collection. Never treat a truncated artifact as complete.
+"""
+layout = """
+Keep managed notebook files TOML-only. Native code, input, output and diagnostic
+bytes live under approved external workspace roots. Publish at a unique immutable
+location per job, attempt and step. Never write over prior outputs. Keep diagnostic
+paths restricted and redact sensitive values. A tool cannot supply a host path,
+transaction ID, approval, artifact ID, scientific verdict or notebook mutation.
+"""
+
+[tool_io]
+interface_version = 1
+invocation = 'The reviewed runtime invokes its fixed argv with a read-only request.toml, inputs/ and writable outputs/ under a private working directory. The program writes outputs/result.toml last. The backend captures exit state and bounded diagnostics separately.'
+request = """
+Expose only a step-local identifier, explicit typed parameters, seed values permitted
+for that role, input aliases with relative paths and expected integrity metadata,
+and declared outputs. The supervisor keeps the complete provenance manifest.
+A missing seed means deterministic execution only if declared. No implicit clock,
+machine identity, scheduler order or filesystem enumeration as randomness.
+"""
+response = """
+Require exactly one bounded UTF-8 TOML result. Reject unknown or duplicate keys,
+missing or extra products, nonfinite measurements, duplicate metrics, incompatible
+units, invalid denominators, undeclared paths and references outside the output
+directory. Validate native files against declared media types and shape constraints.
+The collector computes hashes and byte counts itself. A missing measurement uses
+missing_reason in place of value and follows the frozen missingness policy.
+A scalar observation includes metric, value or missing_reason, unit, independent
+unit key, sample count and source locator where applicable. Large tables stay
+in artifacts. Return a bounded summary and a precise locator.
+"""
+example_context = "Synthetic interface fixture only. The descriptor points to a fixture supplied by the implementer. Replace fixture pins with actual registered revisions and computed digests in tests."
+request_example = '''
+interface_version = 1
+step = "summarize"
+unit_key = "fixture-01"
+[parameters]
+column = "value"
+[[inputs]]
+name = "sample"
+path = "inputs/sample.csv"
+media_type = "text/csv"
+[[outputs]]
+name = "summary"
+path = "summary.csv"
+media_type = "text/csv"
+'''
+input_csv = "value\n2\n4\n6\n"
+result_example = '''
+interface_version = 1
+[[artifacts]]
+name = "summary"
+path = "summary.csv"
+media_type = "text/csv"
+[[observations]]
+metric = "sample_mean"
+value = 4.0
+unit = "points"
+unit_key = "fixture-01"
+n = 3
+artifact = "summary"
+locator = "row 1, column mean"
+'''
+output_csv = "mean\n4.0\n"
+
+[attempts]
+state = """
+Reuse JOB, RUN and REP lifecycles and project locking. Commit queued records with
+the exact intent. Claim under a fenced lease. Record a durable launch intent and
+backend handle before allowing the child to start. Distinguish prepared, launched,
+collecting and published as attempt phases. Maintain heartbeat and cancellation
+checks while the child runs. Owner and lease generation must match before every
+publication. Worker restart must reconcile in-flight handles before reclaiming.
+An unknown outcome stays unknown until receipts or operator evidence resolve it.
+"""
+completion = """
+Capture timestamps, elapsed use, peak resource use where enforced, effective
+settings, runtime and tool pins, process exit or signal, termination reason,
+sanitized diagnostic references, step status, checks and actual measurements.
+An allowed exit is necessary but insufficient. A malformed product or failed
+integrity check is operational failure. A valid null, disagreement or explicitly
+undefined observation is a completed measurement. Evaluate each scientific check
+on its actual value and declared unit. Never set all checks from the exit status.
+Preserve missingness reasons and uncertainty. Do not auto-close the experiment.
+"""
+publication = """
+Seal verified native outputs and a recovery receipt before committing references.
+Use a same-filesystem atomic move inside the output store. Then commit new AST
+items with producer_run, run output pins, job status, any REP comparison, usage,
+and one factual journal entry in a single notebook transaction. Append outputs to
+a new manifest revision without editing the frozen version. Preserve actual owner
+IDs across shared evidence. For a REP-only check use its immutable manifest and
+output hashes. Resolve a crash between stores by reconciling the same receipt,
+never by blindly re-executing. Report unreferenced outputs and quarantine partial
+results. No automatic deletion of evidence. Reindex must rebuild from committed data.
+"""
+retries = """
+Cancel queued work atomically. For running work, signal only the owned execution
+group, terminate remaining descendants, reap and reconcile receipts. Pausing stops
+claims. Draining finishes claimed work. Revocation prevents pending launches.
+Retry only explicit transient failures on idempotent steps, within reserved caps.
+Allocate a new attempt directory and linked JOB and RUN or REP for each retry.
+Never automatically retry a scientific outcome, ambiguous launch, failure of
+authority, integrity, validation or exhaustion. A replay asks whether the same
+plan agrees. A retry addresses a failed attempt. Neither adds an independent unit.
+"""
+
+[campaigns]
+scope = """
+Start with finite, predeclared batches under a single experiment freeze. Do not
+build a general workflow language. A campaign spec defines named conditions,
+explicit independent-unit IDs, paired or independent seed assignments, a bounded
+replicate set, caps and optional dependent analysis. Check every selection against
+the freeze. Materialize the manifest deterministically in declared order. Never
+interpret an unrestricted grid expression or evaluate code during expansion.
+"""
+identity = """
+Add CMP-000001 style records in campaigns/ with standard revision metadata,
+experiment, freeze_ref, plan_digest, status, cells, dependencies, job_refs,
+budget, usage and review references. A cell key binds design digest, condition,
+unit ID, replicate index and seed assignment. Preserve canonical keys through
+resume and retry. One logical cell has a complete attempt history and at most one
+selected result under the frozen selection rule. Two conditions sharing a world
+are paired observations. A rerun cannot inflate the sample size.
+"""
+admission = """
+Show total cells, distinct units, controls, planned pairings, missing combinations,
+worst-case attempts, aggregate CPU and storage, concurrency and unresolved costs.
+Reject duplicate cells, undeclared combinations, overcommit or unbounded retries.
+Require a reviewed finite plan and aggregate limits. Bind a campaign grant to the
+exact member digests, cap uses per member and reserve at submission. Never broaden
+an existing single-run grant. Reserve a manifest once, then release eligible jobs
+in bounded groups with deterministic request keys. Recover from the durable cursor
+and committed cell receipts. Concurrent submissions cannot overspend a budget.
+"""
+completion = """
+Statuses are planned, queued, running, paused, blocked, completed and cancelled.
+Report succeeded, failed, missing, excluded, unknown, pending and retried cells.
+Separately report usable units and complete pairs. A blocked dependency must not
+stall unrelated cells. Evaluate the frozen completeness and stopping rules on
+committed outcomes. No dropping failed arms or replacing missing seeds silently.
+Selecting a subset or changing a stopping rule creates an exploratory branch.
+After viewing outcomes, any revised confirmation needs a new design and holdout.
+"""
+analysis = """
+Use ordinary reviewed tools to analyze a pinned member list. Default to complete
+coverage. A partial analysis requires an explicit frozen missingness policy and
+displays exclusions. Keep point estimates, uncertainty method, units, numerator,
+denominator, grouping level, paired differences and quality flags. No generic
+statistical inference from column names. A plot is a derived artifact with input
+pins, renderer identity and regeneration steps. It cannot replace measured data.
+"""
+paired_fixture = '''
+title = "Synthetic paired comparison"
+experiment = "EXP-000001"
+freeze_ref = "EXP-000001.freeze@1"
+pairing = "by-unit"
+conditions = ["baseline", "variant"]
+max_parallel = 1
+max_attempts_per_cell = 2
+[budget]
+max_cells = 4
+max_attempts = 8
+cpu_seconds = 80
+output_bytes = 1048576
+[[units]]
+key = "u1"
+seed = 41
+[[units]]
+key = "u2"
+seed = 42
+'''
+fixture_expectation = """
+The paired fixture uses its own frozen two-condition test program. Expand to
+four cells, two independent units, two complete pairs and at most eight attempts.
+A failed variant for u2 leaves one complete pair. A successful retry restores
+two pairs. Replaying u1 cannot create a third pair. The example budget is a
+fixture constraint, not a project default.
+"""
+
+[interface]
+rules = """
+All paths below use the existing global flags, pagination, aliases where applicable,
+request-key rules, error envelope and exit classes. New paths are proposals.
+Update the machine registry first. Each entry needs modes, required arguments,
+conditional flags, writable payload, result keys, defaults, authorization, effects,
+examples and failure tests. Preserve existing successful invocations. New fields
+must be additive. Use --body-only only for an explicit single-document export.
+Do not print streaming progress to machine stdout.
+"""
+existing = [
+ "tool register and tool inspect • validate descriptor format, runtime availability, pins, unsupported controls, trust and policy differences. Never execute on inspection.",
+ "experiment freeze and experiment fork • show the resolved graph, changed pins and reservations on preview. Fork preserves lineage and clears authority and holdouts.",
+ "run enqueue • keep --tool mandatory for v1. For a multi-step plan it must match the frozen entry tool. Accept only declared typed selections. Return JOB, RUN and digest.",
+ "run replay and run compare • preview drift, require new authority, preserve the original freeze, show differing inputs and uncertainty, distinguish byte equality from metric agreement.",
+ "job show, events, wait, cancel, retry and resolve • add attempt phase, progress, receipts, resource counters, reason codes and safe next actions. Polling or timing out never changes the job.",
+ "finding reproduction, reproduce and record-replication • use the shared resolver only for declared executable recipes. Preserve manual and incomplete recipes and explicit revision pins.",
+ "artifact verify, validate, doctor and recover • add runtime capability checks, missing receipts, dangling artifacts, history gaps and actionable paths. Report the offending ID and field instead of a generic project error.",
+ "brief, status and gaps • distinguish runnable work, missing approval, failed attempts, incomplete pairs, stale evidence and pending reviews. Report what blocks the next action.",
+ "automation preview and trigger • use identical resolver, authorization and occurrence deduplication. Scheduled execution stays off by default."
+]
+extensions = """
+Add --scope-only to run enqueue, run replay, finding reproduce and campaign submit
+with --dry-run. It emits only result.scope as standalone TOML on success, including
+a valid plan missing approval. No scope means exit 4 and a normal error envelope.
+Check exit before consuming redirected files. This flag never authorizes a plan.
+Add --run and --experiment filters to job list, --experiment and --campaign to run
+list, and expose output hashes and provenance on run show. Keep the CLI's existing
+error codes. Additional structured details may identify the step, backend, limit,
+observed use, retry eligibility and recovery command.
+"""
+
+[[command]]
+path = "research tool capabilities"
+mode = "live"
+args = []
+options = []
+result = ["backends[]","supported_limits[]","missing_controls[]","default_profile?"]
+rule = "Read host capabilities without launching submitted code or revealing operator secrets."
+
+[[command]]
+path = "research run outputs"
+mode = "read"
+args = ["run:RUNref"]
+options = []
+page = true
+result = ["name","artifact_ref","sha256","bytes","media_type","step","path"]
+rule = "Return the sealed outputs for this attempt with workspace-relative paths. Exclude restricted paths unless authorized."
+
+[[command]]
+path = "research run diagnostics"
+mode = "live"
+args = ["run:RUN"]
+options = ["step","tail-bytes"]
+result = ["phase","events[]","truncated","usage","failure?"]
+rule = "Return bounded redacted diagnostics from the selected attempt. Default 4096 bytes, hard cap 65536. No implicit raw file export."
+
+[[command]]
+path = "research results draft"
+mode = "read"
+args = ["experiment:EXP"]
+options = ["input!","body-only"]
+result = ["body","base_revision","selection_digest","coverage","gaps[]"]
+rule = "Read a TOML selection of pinned terminal runs or a campaign revision plus optional pinned analysis outputs. Produce a writable results body and show its base revision. No execution or writes. Require explicit review of outcome and interpretation before results record. Reject stale pins and incompatible units."
+
+[[command]]
+path = "research campaign plan"
+mode = "live"
+args = []
+options = ["input!","body-only"]
+result = ["plan","plan_digest","coverage","budget","blockers[]"]
+rule = "Expand the finite design without allocating IDs or running code. Export the resolved plan for review. Include exact pinned dependencies and ordered member digests."
+
+[[command]]
+path = "research campaign submit"
+mode = "queue"
+args = []
+options = ["input!","expect-digest!","approval","request-id!","scope-only"]
+result = ["campaign_id","plan_digest","status","cell_count"]
+rule = "Read the exported plan, recompute membership and check the digest. Support --dry-run before authority. Real dispatch requires an explicit campaign approval scoped to the frozen experiment. Commit the reservation before releasing jobs."
+
+[[command]]
+path = "research campaign show"
+mode = "read"
+args = ["campaign:CMPref"]
+options = []
+result = ["record","coverage","budget","blockers[]","next_actions[]"]
+rule = "Summarize member outcomes, independent units and spend. The record is also available via generic list, show and history."
+
+[[command]]
+path = "research campaign members"
+mode = "read"
+args = ["campaign:CMPref"]
+options = ["status"]
+page = true
+result = ["key","condition","unit_key","status","attempts[]","selected_run?"]
+rule = "Order by the frozen expansion. Preserve missing cells and the full attempt chain."
+
+[[command]]
+path = "research campaign pause"
+mode = "control"
+args = ["campaign:CMP"]
+options = ["expect-revision!","reason!"]
+result = ["id","revision","status"]
+rule = "Stop new member claims, keep running attempts supervised and retain reservations."
+
+[[command]]
+path = "research campaign resume"
+mode = "control"
+args = ["campaign:CMP"]
+options = ["expect-revision!","reason!","approval"]
+result = ["id","revision","status","remaining"]
+rule = "Reconcile receipts, authority and unused budget before releasing only unstarted eligible members. Do not rerun completed work."
+
+[[command]]
+path = "research campaign cancel"
+mode = "control"
+args = ["campaign:CMP"]
+options = ["expect-revision!","reason!"]
+result = ["id","revision","status","cancel_requested[]"]
+rule = "Cancel pending members and request termination of owned active work. Preserve observed outcomes and reconcile reservations before release."
+
+[agent_workflow]
+resume = """
+Start with brief and status. Read revision-pinned inputs and return a short list
+of missing facts before planning. Use projected costs and blockers to select the
+next authorized action. Save a stable request ID per intent. After disconnect,
+look up the job or repeat the identical request. Never infer failure from timeout.
+When a result warrants a scientific change, submit a proposal with pinned evidence,
+counterarguments and base revisions. Human approval remains separate from execution.
+"""
+draft_selection = '''
+runs = ["RUN-000001@3"]
+'''
+session = [
+ "research tool capabilities",
+ "research tool register --slug fixture-summary --input fixtures/summary-tool.toml",
+ "research tool inspect TOOL-fixture-summary",
+ "research experiment create --input fixtures/summary-experiment.toml",
+ "research experiment freeze EXP-000001 --expect-revision 1 --dry-run",
+ "research experiment freeze EXP-000001 --expect-revision 1 --reason 'Freeze the fixture comparison'",
+ "research run enqueue EXP-000001 --tool TOOL-fixture-summary --dry-run --format toml",
+ "research run enqueue EXP-000001 --tool TOOL-fixture-summary --dry-run --scope-only > scope.toml",
+ "research approve TOOL-fixture-summary --input scope.toml --reason 'Reviewed fixture bytes, profile and limits'",
+ "research run enqueue EXP-000001 --tool TOOL-fixture-summary --approval APR-000001 --request-id fixture-summary-1",
+ "researchd --root ./research --once",
+ "research job wait JOB-000001 --timeout-seconds 0",
+ "research run outputs RUN-000001",
+ "research results draft EXP-000001 --input selection.toml --body-only > draft.toml",
+ "research results record EXP-000001 --input reviewed.toml --expect-revision 1 --reason 'Reviewed measurement and coverage'"
+]
+session_rules = """
+The implementer supplies an isolated initialized fixture, direction, descriptor,
+packaged program, registered inputs and protocol. Use actual returned IDs, pins
+and revisions. Check the full preview before exporting a scope. Only a separate
+operator context may grant the reviewed test policy and run approve. The worker
+runs in a disposable test context. Construct selection.toml from the terminal RUN
+revision. Obtain the results component revision and inspect coverage before export.
+A reviewer writes reviewed.toml from the draft. The test suite must never edit a
+real user policy, run the live notebook, or assume a sample ID is authoritative.
+"""
+
+[schemas]
+tool_delta = """
+Extend records.tool with an optional adapter table. External tools require
+interface_version (integer), backend (registered name), profile_digest (SHA-256),
+code_entry (pinned AST), parameter_schema (typed fields, required flags, bounds and
+allowed values), inputs and outputs (named file declarations), observations
+(metric, unit, type, required flag), deterministic (bool) and seed_mode
+(none, explicit or sealed). Retain the executable, fixed arguments, artifact pins,
+runtime version, acceptable_exit_codes, idempotence, network and limits fields.
+The operator resolves the profile outside the project. Unregistered profiles
+cannot run. Add payload schemas and writable templates for all proposed inputs.
+"""
+protocol_fragment = '''
+[execution]
+interface_version = 1
+unit_key = "fixture-01"
+[[execution.steps]]
+order = 1
+name = "summarize"
+operation = "analyze"
+tool_ref = "TOOL-fixture-summary@1"
+inputs = ["AST-000001@1"]
+outputs = ["summary", "sample_mean"]
+parameters = { column = "value" }
+input_bindings = { sample = "AST-000001@1" }
+[[execution.products]]
+name = "summary"
+path = "summary.csv"
+media_type = "text/csv"
+required = true
+columns = ["mean"]
+[[execution.observations]]
+metric = "sample_mean"
+unit = "points"
+type = "float"
+required = true
+'''
+binding_rules = """
+Embed the fragment in the protocol table of the experiment bundle. Match tool
+declarations exactly. Every step input has one named binding. Every output is a
+declared product or observation. Resolve file paths relative to outputs/. Extend
+the v1 run-input with unit_key and an optional frozen selection key. Pass parameters
+and seed_refs only from the bound selection. For the single deterministic example
+the fixture protocol declares unit_key fixture-01. Copy declared parameter values
+into the request. Include verified byte counts and SHA-256 for staged inputs in
+production requests. The minimal example omits those two generated values.
+"""
+campaign_payload = """
+campaign plan consumes the paired_fixture shape. The selected freeze owns the
+condition settings, seed rules and resource ceilings. A unit has key and seed
+or a private reservation reference. Reject mixed seed modes. The first release
+supports explicit paired units. Plan export includes schema_version, source spec,
+freeze digest, backend and tool pins, ordered cells with parameters, dependencies,
+resolved limits and member digests, aggregate budget and plan_digest. Recompute
+the digest over the canonical plan excluding the digest field. Extend approval
+with a campaign scope and ordered member digests. CMPref and CMP follow existing
+reference rules. Register campaign show explicitly and suppress its generic alias.
+"""
+draft_payload = """
+Exactly one of runs (nonempty pinned RUN array) or campaign (pinned CMP). Optionally
+include analysis_runs (pinned RUN array), exclusions (rows with run and reason)
+and an explicit coverage_policy from the freeze. Reject duplicate analytical units
+unless the frozen estimator specifies their pairing. Carry selection_digest,
+base_revision, contributing pins and exclusions through the draft into the reviewed
+submission. Under lock check the results component revision, frozen coverage and
+selection digest again. A draft with unresolved interpretation stays pending and
+cannot satisfy results record until a reviewer supplies an allowed terminal outcome.
+"""
+
+[delivery]
+sequence = [
+ "1. Preserve baseline behavior. Add capabilities, the descriptor and protocol schemas, canonical plan fixtures, scope export and a pure resolver. Exit when changed pins block dispatch and previews write nothing.",
+ "2. Ship the isolated single-run path, publication, diagnostics, cancellation and recovery. Exit when two unrelated adapters work without a core change and all fault tests pass.",
+ "3. Ship run comparison, results drafting and generic finding checks. Exit when an operator can trace an observation to bytes and reproduce just one selected claim.",
+ "4. Ship bounded campaigns, paired coverage, budgets and restart. Exit when interruption and retry leave the same logical membership and denominators.",
+ "5. Add optional scheduling and agent proposals only over proven operations. Exit when duplicate triggers, stale approvals and missing evidence cannot promote claims or multiply work."
+]
+defer = """
+Defer multi-host execution, runtime package installation, remote data acquisition,
+unbounded adaptive search, a general plugin marketplace and automatic publication.
+A local backend that cannot enforce isolation should still ship read-only planning,
+manual evidence intake and useful diagnostics. Do not mark execution complete.
+"""
+required = """
+Deliver code, both updated spec files, TOML manuals, descriptor and protocol
+templates, synthetic adapters, offline setup and demonstration, a migration guide,
+tests and a TOML report. Include a table of platform capabilities and exact known
+limitations. Report baseline and new checks separately. Mark tests skipped if the
+backend was unavailable and require at least one real supported-host integration
+run before claiming the execution milestone. Preserve the 1.2.0 walkthrough,
+24 case vectors, canonical commands and aliases. Test through the installed CLI,
+including subprocess exit, stdout parsing, diagnostics and durable side effects.
+"""
+
+[[acceptance]]
+id = "E01"
+test = "Run the original contract suite. Verify every proposed path, inherited flag and schema via discovery and help. Require working success and failure fixtures for each new path."
+
+[[acceptance]]
+id = "E02"
+test = "Preview an unapproved fixture twice. Compare plan and policy digests and byte snapshots of the project. Export scope. Require no execution, writes, allocated IDs or consumed uses. Mutate one dependency at a time and require fresh review."
+
+[[acceptance]]
+id = "E03"
+test = "Execute the reviewed three-row fixture in a scratch project. Require sample_mean 4.0 points, n=3, a hashed summary.csv and a trace to the input. Install a second descriptor with unrelated metric names and units. Verify both without a source-code change to the harness."
+
+[[acceptance]]
+id = "E04"
+test = "Test a missing backend capability, untrusted profile, copied project, expired authority, wider request, changed input after admission and revocation before launch. Verify zero unauthorized launches and actionable errors."
+
+[[acceptance]]
+id = "E05"
+test = "Use controlled fixtures for excess output, memory, CPU and wall use, cancellation and diagnostic truncation. Verify descendant cleanup, incomplete evidence labels and preserved unrelated processes. Reject undeclared files, links, wrong units and ambiguous measurements."
+
+[[acceptance]]
+id = "E06"
+test = "Interrupt at claim, launch intent, execution, sealed output, transaction preparation and receipt publication. Restart. Require a single accepted completion or explicit unknown status. Fence late results. Demonstrate that lost responses and duplicate request keys cannot duplicate jobs or spend."
+
+[[acceptance]]
+id = "E07"
+test = "Compare successful agreement, successful disagreement, valid null, missing measurement and process failure. Confirm distinct execution and scientific states. Recheck one claim without running unrelated steps. A changed input is an integrity issue. No automatic acceptance."
+
+[[acceptance]]
+id = "E08"
+test = "Run the paired fixture with an interrupted member. Assert four cells, two independent units, correct paired denominators, preserved failures and bounded aggregate spend. Exercise pause, resume, duplicate submission, cancellation, exhaustion and refusal of an extra seed."
+
+[[acceptance]]
+id = "E09"
+test = "Draft results from a pinned selection, race a results edit and reject stale submission. Trace every measured value back to the exact artifact revision and producer. Verify a replay leaves old outputs, evidence pins and original freeze byte-identical."
+
+[[acceptance]]
+id = "E10"
+test = "Use a synthetic legacy notebook with shared artifact ownership, an old pinned replication, an undated entry and a missing receipt. Preserve history and dates. Surface the specific gap without generating a retrospective freeze, approval or fabricated run."
+
+[[acceptance]]
+id = "E11"
+test = "Resubmit an automation occurrence across restart. Require one reservation. Block stale plans. Verify no hidden evidence or secrets leak through previews, graph edges, diagnostics, exports, error responses or proposals. Allow agents to propose a followup without approving it."
+
+[[acceptance]]
+id = "E12"
+test = "Complete the sample session through real binaries in an isolated workspace. Parse every machine response independently, verify published hashes, validate --strict --artifacts, rebuild the index and recover the full provenance chain with the worker offline."

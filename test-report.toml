@@ -1,5 +1,236 @@
-unit_tests = 20
+baseline_tests = ["test_execution.Execution.test_clone", "test_execution.Execution.test_disagreement", "test_execution.Execution.test_external", "test_execution.Execution.test_failure", "test_execution.Execution.test_nonzero_and_replay", "test_execution.Execution.test_review", "test_execution.Execution.test_revocation", "test_execution.Execution.test_scheduled_claim", "test_execution.Execution.test_window_means", "test_notebook.Notebook.test_adoption", "test_notebook.Notebook.test_artifact", "test_notebook.Notebook.test_automation", "test_notebook.Notebook.test_calendar", "test_notebook.Notebook.test_concurrency", "test_notebook.Notebook.test_crash", "test_notebook.Notebook.test_disagreement", "test_notebook.Notebook.test_dst", "test_notebook.Notebook.test_invalid", "test_notebook.Notebook.test_migration", "test_notebook.Notebook.test_roundtrip"]
+execution_tests = ["test_runtime.Runtime.test_ambiguous_measurement", "test_runtime.Runtime.test_blockers", "test_runtime.Runtime.test_campaign", "test_runtime.Runtime.test_campaign_cancel", "test_runtime.Runtime.test_claim", "test_runtime.Runtime.test_count", "test_runtime.Runtime.test_cpu_limit", "test_runtime.Runtime.test_drift", "test_runtime.Runtime.test_excess_output", "test_runtime.Runtime.test_interrupted_pair", "test_runtime.Runtime.test_lost_launch", "test_runtime.Runtime.test_matched_claim", "test_runtime.Runtime.test_memory_limit", "test_runtime.Runtime.test_missing_claim", "test_runtime.Runtime.test_reconciliation", "test_runtime.Runtime.test_restricted_io", "test_runtime.Runtime.test_running_cancel", "test_runtime.Runtime.test_summary", "test_runtime.Runtime.test_unavailable_backend", "test_runtime.Runtime.test_wall_limit", "test_runtime.Runtime.test_wrong_units"]
+unit_skipped = []
+digest_vector_verified = true
+execution_demo = "passed"
+unit_tests = 41
 unit_failures = 0
+
+[[subprocess_check]]
+command = "init --root research --name Scratch --timezone UTC"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
+command = "tool capabilities"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
+command = "template direction --body-only"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
+command = "direction create"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
+command = "template experiment --body-only"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
+command = "experiment create"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
+command = "show EXP-000001.artifacts"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
+command = "artifact register EXP-000001 --expect-revision 1"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
+command = "show EXP-000001.artifacts"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
+command = "artifact register EXP-000001 --expect-revision 2"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
+command = "tool register --slug fixture-summary"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
+command = "tool inspect TOOL-fixture-summary"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
+command = "experiment create"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
+command = "experiment freeze EXP-000002 --expect-revision 1 --dry-run"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
+command = "experiment freeze EXP-000002 --expect-revision 1 --reason Reviewed"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
+command = "run enqueue EXP-000002 --tool TOOL-fixture-summary --dry-run"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
+command = "run enqueue EXP-000002 --tool TOOL-fixture-summary --dry-run --scope-only"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
+command = "run enqueue EXP-000002 --tool TOOL-fixture-summary"
+exit = 6
+parsed = true
+
+[[subprocess_check]]
+command = "approve TOOL-fixture-summary --reason Reviewed"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
+command = "run enqueue EXP-000002 --tool TOOL-fixture-summary --approval APR-000001 --request-id summary-test"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
+command = "researchd --root research --once"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
+command = "job wait JOB-000001 --timeout-seconds 0"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
+command = "run show RUN-000001"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
+command = "run outputs RUN-000001"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
+command = "run diagnostics RUN-000001"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
+command = "results draft EXP-000002"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
+command = "results draft EXP-000002 --body-only"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
+command = "show EXP-000002.results"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
+command = "results record EXP-000002 --expect-revision 1 --reason Reviewed"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
+command = "validate --strict --artifacts"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
+command = "reindex"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
+command = "show AST-000003@2"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
+command = "path RUN-000001 AST-000001@2"
+exit = 0
+parsed = true
+
+[[execution_acceptance]]
+id = "E01"
+status = "partial"
+coverage = "Registry and help for all paths. Selective success and failure fixtures."
+
+[[execution_acceptance]]
+id = "E02"
+status = "partial"
+coverage = "Repeated unapproved plan, byte snapshot, scope export and dependency drift."
+
+[[execution_acceptance]]
+id = "E03"
+status = "tested"
+coverage = "Compiled summary and line count with independent declarations and metric units."
+
+[[execution_acceptance]]
+id = "E04"
+status = "partial"
+coverage = "Unavailable launcher, clone, revocation, wider limits, changed input. Expiry matrix incomplete."
+
+[[execution_acceptance]]
+id = "E05"
+status = "partial"
+coverage = "File, memory, CPU, wall, diagnostics, cancellation, wrong units and syscall denials."
+
+[[execution_acceptance]]
+id = "E06"
+status = "partial"
+coverage = "Launch intent interruption, interrupted sealed publication, transaction recovery and duplicate requests. Some crash points untested."
+
+[[execution_acceptance]]
+id = "E07"
+status = "partial"
+coverage = "External agreement, disagreement, explicit missingness, ambiguous measurement rejection and legacy process failure. Null matrix incomplete."
+
+[[execution_acceptance]]
+id = "E08"
+status = "partial"
+coverage = "Four members, partial pairs, retry limit, duplicate submission, pause, resume and cancellation."
+
+[[execution_acceptance]]
+id = "E09"
+status = "partial"
+coverage = "Reviewed pinned draft, stale edit, replay, original output and freeze byte checks."
+
+[[execution_acceptance]]
+id = "E10"
+status = "partial"
+coverage = "Existing migration and historical reads. Combined legacy fixture not verified."
+
+[[execution_acceptance]]
+id = "E11"
+status = "partial"
+coverage = "Baseline occurrence deduplication and redacted diagnostics. Disclosure audit incomplete."
+
+[[execution_acceptance]]
+id = "E12"
+status = "tested"
+coverage = "Disposable installed launchers, parsed responses, output hash, strict validation, reindex and provenance."
+
 [[command]]
 path = "research approval list"
 canonical = "research list"
@@ -122,6 +353,62 @@ unknown_flag = true
 [[command]]
 path = "research brief"
 canonical = "research brief"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research campaign cancel"
+canonical = "research campaign cancel"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research campaign list"
+canonical = "research list"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research campaign members"
+canonical = "research campaign members"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research campaign pause"
+canonical = "research campaign pause"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research campaign plan"
+canonical = "research campaign plan"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research campaign resume"
+canonical = "research campaign resume"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research campaign show"
+canonical = "research campaign show"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research campaign submit"
+canonical = "research campaign submit"
 help = true
 registry = true
 unknown_flag = true
@@ -855,6 +1142,13 @@ registry = true
 unknown_flag = true
 
 [[command]]
+path = "research results draft"
+canonical = "research results draft"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
 path = "research results list"
 canonical = "research list"
 help = true
@@ -890,6 +1184,13 @@ registry = true
 unknown_flag = true
 
 [[command]]
+path = "research run diagnostics"
+canonical = "research run diagnostics"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
 path = "research run enqueue"
 canonical = "research run enqueue"
 help = true
@@ -899,6 +1200,13 @@ unknown_flag = true
 [[command]]
 path = "research run list"
 canonical = "research list"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research run outputs"
+canonical = "research run outputs"
 help = true
 registry = true
 unknown_flag = true
@@ -1074,6 +1382,13 @@ unknown_flag = true
 [[command]]
 path = "research template"
 canonical = "research template"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research tool capabilities"
+canonical = "research tool capabilities"
 help = true
 registry = true
 unknown_flag = true

@@ -80,6 +80,10 @@ def plan(s, target, experiment=None, settings=None, replay_of=None):
             )
             s.blockers.extend(p.get("gaps", []) or ["Manual review required"])
             return None
+        if any("adapter" in s.resolve(x, "tool") for x in tools):
+            from .execution import resolve_claim
+
+            return resolve_claim(s, target)
         purpose = p["scope"]
         context = {
             "finding": pin(target),
@@ -107,6 +111,13 @@ def plan(s, target, experiment=None, settings=None, replay_of=None):
         )
         fr = s.resolve(i + ".freeze")
         m = fr["manifest"]
+        if "graph" in m:
+            from .execution import resolve
+
+            return resolve(s, target, i, settings, replay_of)
+        require(
+            "adapter" not in target, "Bind the adapter before freeze", "INCOMPLETE_PLAN"
+        )
         tools = [pin(target)]
         inputs = list(m["inputs"])
         limits = dict(m["limits"])
@@ -242,6 +253,7 @@ def event(s, j, status, message):
     j.setdefault("events", []).append(
         {
             "job_id": j["id"],
+            "phase": j.get("phase", status),
             "status": status,
             "recorded_at": s.now,
             "attempt": j["attempt_count"],
@@ -290,7 +302,13 @@ def enqueue(s, a, b, parent=None):
             replay_of = pin(run)
             target = s.resolve(run["tool_ref"])
             experiment = run["experiment"]
-            b = s.resolve(run["job_id"])["trigger_snapshot"]["settings"]
+            original = s.resolve(run["job_id"])["trigger_snapshot"]
+            require(
+                "settings" in original and run.get("freeze_ref"),
+                "Missing historical replay pins",
+                "INCOMPLETE_PLAN",
+            )
+            b = original["settings"]
         else:
             target = s.resolve(f["tool"], "tool")
             experiment = a["experiment"]
@@ -321,6 +339,10 @@ def enqueue(s, a, b, parent=None):
             "Run limit exhausted",
             "ILLEGAL_TRANSITION",
         )
+    if m.get("version") == 2 and s.blockers and not f.get("dry-run"):
+        raise Error(
+            "LIMIT_UNSUPPORTED", s.blockers[0], "Review research tool capabilities."
+        )
     if c == "run replay" and not f.get("approval"):
         s.blockers.append("Replay requires explicit approval")
     approval = authorization(s, s.preview["scope"], f.get("approval"))
@@ -337,6 +359,10 @@ def enqueue(s, a, b, parent=None):
         "Execution blocked by tool or budget policy",
         "LIMIT_UNSUPPORTED",
     )
+    return reserve(s, c, m, target, approval, a, parent)
+
+
+def reserve(s, c, m, target, approval, a, parent=None):
     j = new_job(
         s,
         c,
@@ -404,6 +430,16 @@ def enqueue(s, a, b, parent=None):
             i,
             f"experiments/{e}/runs/{i}.toml",
         )
+        if parent:
+            r["retry_of"] = parent["run_refs"][0]
+        if m["version"] == 2:
+            r.update(
+                manifest=m,
+                unit_key=m["unit_key"],
+                plan_digest=fingerprint(m),
+                phase="queued",
+                argv=["program", *target["arguments"]],
+            )
         j["run_refs"] = [i]
         result.update(run_id=i)
         if "replay_of" in m:
@@ -418,7 +454,14 @@ def approve(s, r, b):
         "Approval target changed",
         "PLAN_CHANGED",
     )
-    if r["kind"] == "finding":
+    if r["kind"] == "freeze" and "binding" in b:
+        from .campaign import expand
+
+        expand(s, b["binding"]["campaign"])
+    elif r["kind"] == "tool" and "binding" in b:
+        bind = b["binding"]
+        plan(s, r, bind["experiment"], bind["settings"], bind.get("replay_of"))
+    elif r["kind"] == "finding":
         plan(s, r)
     elif r["kind"] == "tool":
         for fr in s.of("freeze"):
@@ -439,7 +482,9 @@ def approve(s, r, b):
                 break
     scope = s.preview.get("scope")
     require(
-        scope and all(b.get(k) == v for k, v in scope.items()),
+        scope
+        and fingerprint({k: v for k, v in b.items() if k != "expires_at"})
+        == fingerprint(scope),
         "Scope differs from preview",
         "PLAN_CHANGED",
     )
@@ -562,7 +607,10 @@ def operation(s, a, b):
     if c.startswith("daemon ") or c == "status":
         state = daemon_state(s)
         if c == "status":
+            from .queries import execution_summary
+
             return {
+                "execution": execution_summary(s),
                 "snapshot": s.snapshot,
                 "daemon": state,
                 "active_directions": sum(
@@ -595,6 +643,28 @@ def operation(s, a, b):
     i = r["id"]
     if "expect-revision" in f:
         s.expect(r)
+    if c == "tool inspect" and "adapter" in r:
+        from .execution import blockers, descriptor
+
+        adapter = descriptor(s, r)
+        reasons = blockers(s, {"profiles": [adapter["profile_digest"]]})
+        return {
+            "record": r,
+            "digest": fingerprint(r),
+            "trusted": not reasons
+            and any(
+                x["target"] == i
+                and x["target_revision"] == r["revision"]
+                and reviewed(s, x)
+                and x["action"] == "authorize"
+                and ("expires_at" not in x or x["expires_at"] > s.now)
+                and not any(a.get("revokes") == x["id"] for a in s.of("approval"))
+                for x in s.of("approval")
+            ),
+            "blockers": reasons,
+            "profile_digest": adapter["profile_digest"],
+            "code_digest": r["executable_sha256"],
+        }
     if c == "tool inspect":
         trusted = supported(r) and any(
             x["target"] == i
@@ -648,6 +718,10 @@ def operation(s, a, b):
             ]:
                 cancel(s, j)
                 affected.append(j["id"])
+        if s.of("campaign"):
+            from .campaign import refresh
+
+            refresh(s)
         return {"id": x["id"], "revokes": i, "affected_jobs": affected}
     if c == "finding record-replication":
         return record(s, r, b)
@@ -657,11 +731,19 @@ def operation(s, a, b):
         return r.get("events", [])
     if c == "job cancel":
         cancel(s, r)
+        if "campaign" in r:
+            from .campaign import refresh
+
+            refresh(s)
         return {
             "job_id": i,
             "status": r["status"],
             "cancel_requested": r.get("cancel_requested", False),
         }
+    if c == "job retry" and "campaign" in r:
+        from .campaign import retry
+
+        return retry(s, r)
     if c == "job retry":
         require(
             r["status"] in ("failed", "cancelled", "interrupted"),
@@ -669,6 +751,13 @@ def operation(s, a, b):
             "ILLEGAL_TRANSITION",
         )
         m = r["trigger_snapshot"]
+        if m.get("version") == 2:
+            require(
+                r.get("retryable")
+                and all(s.resolve(ref)["idempotent"] for ref in m["tools"]),
+                "No verified transient failure",
+                "ILLEGAL_TRANSITION",
+            )
         s.cmd = r["action"]
         f["tool"] = m["tools"][0]
         result = enqueue(

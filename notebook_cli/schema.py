@@ -1,4 +1,5 @@
 from copy import deepcopy
+from pathlib import Path
 
 from .contract import ALIASES, CLI, KINDS, SLUG, SPEC, digest, dt, re, require, tomllib
 
@@ -73,16 +74,19 @@ CATEGORIES = dict(
     )
 )
 PAYLOAD = {
+    "campaign": "title!, experiment!, freeze_ref!, pairing!, conditions[]!, max_parallel! integer, max_attempts_per_cell! integer, budget! {}, units[{key!, seed! integer}]!",
+    "campaign-plan": "schema_version! integer, source! {}, freeze_digest!, cells[{}]!, budget! {}, plan_digest!, tools[]!, dependencies[]!",
+    "selection": "runs[], campaign?, analysis_runs[], exclusions[{run!, reason!}], coverage_policy?",
     "log": "event!, narrative!, date? date, occurred_at? instant, focus?, refs[], questions[], actions[], observations[], interpretation?, uncertainties[], changed_beliefs[], next_steps[], retrospective? bool, provenance[]",
     "merge": "source_day!, destination_day!, target_date! date, week_revisions! {}, entry_order[]!, decision_ref!",
     "summary": "summary!, refs[]",
     "source-check": "access_level!, reviewed_parts[]!, verified_parts[]!, limitations[]!, assessment!, accessed! date, reproduction_status?, refs[]",
-    "run-input": "parameters{}, seed_refs[], input_artifacts[], limits{}",
+    "run-input": "parameters{}, seed_refs[], input_artifacts[], limits{}, unit_key?, selection_key?",
     "external-report": "method!, performed_at? instant, performed_date? date, performer!, provenance[]!, step_results[{}]!, observations[{}]!, artifact_refs[]!, deviations[]!, limitations[]!, submitted_verdict?, independence_claim?",
     "replication-review": "replication_ref!, disposition!, independence!, independence_group?, rationale!, evidence[]!, limitations[]!, followups[]",
     "finding-review": "finding!, disposition!, rationale!, evidence[]!, limitations[]!, requested_classification?, novelty_search?, followups[]",
     "trigger": "inputs{}",
-    "scope": "target!, target_revision! integer, scope!, policy_digest!, allowed_inputs[]!, parameter_bounds! {}, limits! {}, expires_at? instant, max_uses? integer",
+    "scope": "target!, target_revision! integer, scope!, policy_digest!, allowed_inputs[]!, parameter_bounds! {}, limits! {}, expires_at? instant, max_uses? integer, binding{}, member_digests[]",
     "resolution": "job_id!, expected_attempt! integer, disposition!, evidence[]!, rationale!, output_artifacts[]",
     "migration": "schema_version! integer, source_root!, base_transaction!, sources[{}]!, mappings[{}]!, unresolved_items[]!, warnings[]!, week_changes[]!, base_revisions! {}, reviewed_by?",
 }
@@ -128,6 +132,28 @@ def model(k):
     r = RECORDS[k]
     s = r.get("fields", ",".join(r.values()) if k == "synthesis" else "")
     d = fields(COMMON + "," + s + "," + EXTRA.get(k, ""))
+    if k == "protocol":
+        d.update(
+            fields(
+                "execution{}, population?, inclusion_rules[], missingness_policy?, contrasts[]"
+            )
+        )
+    if k == "tool":
+        d.update(fields("adapter{}"))
+    if k == "run":
+        d.update(
+            fields(
+                "manifest{}, observations[{}], outputs[{}], plan_digest?, receipt{}, phase?, unit_key?, campaign?, cell_key?"
+            )
+        )
+    if k == "results":
+        d["measurements"]["fields"].update(fields("unit_key?, condition?"))
+        d["measurements"]["fields"]["value"]["type"] = "any"
+        d.update(
+            fields(
+                "selection{}, selection_digest?, base_revision? integer, coverage{}, contributing_pins[]"
+            )
+        )
     if k == "week":
         d.pop("unique", None)
     if k == "proposal":
@@ -149,6 +175,7 @@ def model(k):
     if k == "finding":
         d["reproduction"]["fields"] = fields(r["reproduction"]["fields"])
         d["novelty_search"]["type"] = "any"
+        d["reproduction"]["fields"].update(fields("unit_key?"))
     if k in STATUS and "status" in d:
         d["status"]["enum"] = STATUS[k]
     return d
@@ -273,6 +300,14 @@ def template(name):
     name = resolve(name, True)
     d = starter(SCHEMAS[name])
     k = name.split("/")[-1]
+    if k == "selection":
+        return {"runs": ["RUN-000001@3"]}
+    if k == "campaign":
+        return tomllib.loads(
+            tomllib.loads(
+                Path(__file__).with_name("EXECUTION-HANDOFF.toml").read_text()
+            )["campaigns"]["paired_fixture"]
+        )
     if k == "experiment":
         e = tomllib.loads(SPEC["examples"][-1]["body"])
         e["protocol"].pop("inputs")

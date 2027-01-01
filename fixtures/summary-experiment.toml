@@ -1,0 +1,83 @@
+[experiment]
+title = "Synthetic summary"
+mode = "exploratory"
+status = "planned"
+directions = ["DIR-000001"]
+question = "Does the adapter emit the declared observation?"
+hypothesis = "The synthetic output matches the declared schema."
+rationale = "Test a statistic before using it to infer inheritance."
+owner = "researcher"
+design_version = 1
+independent_variables = ["transition rule"]
+dependent_variables = ["probability of each possible next count"]
+controls = ["Compare against an independent fair draw."]
+assumptions = ["Independent slots", "Equal probability of retention and copying"]
+independent_unit = "fixture unit"
+alternatives = ["Invalid input"]
+
+[protocol]
+design = "Synthetic summary test"
+conditions = ["fixture"]
+controls = ["Independent fair draw"]
+measurement_rules = "Compare probabilities at each starting and ending count."
+support_criterion = "All row differences are within absolute tolerance."
+falsification_criterion = "A checked difference exceeds the tolerance."
+inconclusive_criterion = "Any probability row fails normalization."
+uncertainty_method = "Exact enumeration up to floating-point rounding."
+stopping_rule = "Stop after all 11 rows per rule or the first invalid row."
+seed_plan = "No randomness in enumeration."
+exclusions = []
+inputs = ["AST-000001@2"]
+
+[protocol.parameters]
+
+[protocol.resource_limits]
+wall_seconds = 10
+cpu_seconds = 5
+memory_bytes = 134217728
+processes = 1
+scratch_bytes = 65536
+output_bytes = 65536
+log_bytes = 4096
+
+[[protocol.procedure]]
+step = 1
+action = "Run the reviewed synthetic adapter"
+
+[[protocol.outcomes]]
+metric = "sample_mean"
+unit = "points"
+estimator = "Direct observation"
+population = "Fixture"
+timing = "Once per unit"
+
+[protocol.execution]
+interface_version = 1
+unit_key = "fixture-01"
+
+[[protocol.execution.steps]]
+order = 1
+name = "summarize"
+operation = "analyze"
+tool_ref = "TOOL-fixture-summary@1"
+inputs = ["AST-000001@2"]
+outputs = ["summary", "sample_mean"]
+
+[protocol.execution.steps.parameters]
+column = "value"
+
+[protocol.execution.steps.input_bindings]
+sample = "AST-000001@2"
+
+[[protocol.execution.products]]
+name = "summary"
+path = "summary.csv"
+media_type = "text/csv"
+required = true
+columns = ["mean"]
+
+[[protocol.execution.observations]]
+metric = "sample_mean"
+unit = "points"
+type = "float"
+required = true

@@ -1,6 +1,6 @@
 # CLI handoff for the TOML research notebook
 [contract]
-version = "1.2.0"
+version = "1.3.0"
 companion = "RESEARCH-SPEC.toml"
 binaries = ["research","researchd"]
 status = "proposed"
@@ -112,7 +112,13 @@ a UTC offset. digest is 64 lowercase SHA-256 hex characters. relation is an allo
 edge name. class, mode, event, status and verdict are defined by their target record.
 """
 options = """
-Each value in [flags] is an option type and optional default or constraint. switch
+Each value in [flags]
+scope-only = "switch, standalone approval scope with --dry-run"
+step = "text"
+tail-bytes = "posint, default 4096, max 65536"
+run = "RUN"
+experiment = "EXP"
+campaign = "CMP" is an option type and optional default or constraint. switch
 consumes no value. Paths must be nonempty. Date and number validation precedes writes.
 Everything after a literal -- belongs to positionals. A supplied reference with an
 invalid syntax is exit 2, a well-formed missing one exit 3 and a wrong target type
@@ -120,6 +126,12 @@ exit 4. All regular expression matches for identifiers are full matches.
 """
 
 [flags]
+scope-only = "switch, standalone approval scope with --dry-run"
+step = "text"
+tail-bytes = "posint, default 4096, max 65536"
+run = "RUN"
+experiment = "EXP"
+campaign = "CMP"
 root = "path"
 actor = "text, default project.default_actor or local account, provenance only"
 format = "human|toml, default human"
@@ -186,7 +198,7 @@ proposal list/show and job list/show are covered by expansion. Do not dispatch
 direct noun aliases to unlisted mutations. No generic delete, arbitrary tool invocation,
 editing a sealed component, or changing a lifecycle via generic edit.
 """
-list_show = ["project","overview","state","principles","week","source","direction","experiment","protocol","freeze","results","artifacts","run","finding","replication","decision","concept","synthesis","tool","automation","approval","job","proposal"]
+list_show = ["project","overview","state","principles","week","source","direction","experiment","protocol","freeze","results","artifacts","run","finding","replication","decision","concept","synthesis","tool","automation","approval","job","proposal","campaign"]
 create = ["source","direction","experiment","finding","decision","concept","automation","proposal"]
 edit = ["project","overview","state","principles","source","direction","experiment","protocol","finding","concept","synthesis","automation","proposal"]
 transition = ["direction","experiment","decision","finding"]
@@ -351,6 +363,9 @@ are successful reads. Failure must not fabricate a success record.
 "9" = "UNSUPPORTED_SCHEMA"
 
 [payload]
+selection = "Exactly one of runs[] (pinned RUNs) or campaign (pinned CMP), optional analysis_runs[], exclusions[{run,reason}], coverage_policy."
+campaign = "Finite frozen specification with explicit units, seeds, conditions and aggregate budget. See EXECUTION-HANDOFF.toml."
+campaign-plan = "Resolved campaign plan exported by campaign plan --body-only, including plan_digest."
 notation = """
 Request bodies are TOML tables with fields below and types from the companion schemas.
 A trailing ? means optional, [] means array, {} table. All other fields are required.
@@ -624,7 +639,7 @@ rule = "Return current or pinned record. With --links add inbound and outbound e
 path = "research list"
 mode = "read"
 args = ["kind:kind"]
-options = ["status","all"]
+options = ["run","experiment","campaign","status","all"]
 body = "none"
 page = true
 result = ["summary"]
@@ -1065,7 +1080,7 @@ rule = "Show design, protocol, controls, inputs, uncertainty, deviations and out
 path = "research run enqueue"
 mode = "queue"
 args = ["experiment:EXP"]
-options = ["tool!","approval","input"]
+options = ["scope-only","tool!","approval","input"]
 body = "run-input"
 page = false
 result = ["job_id","run_id","status","plan_digest"]
@@ -1075,7 +1090,7 @@ rule = "Queue a permitted run under the frozen design. Validate parameters, rese
 path = "research run replay"
 mode = "queue"
 args = ["run:RUN"]
-options = ["approval"]
+options = ["scope-only","approval"]
 body = "none"
 page = false
 result = ["job_id","run_id","replay_of","status","plan_digest"]
@@ -1145,7 +1160,7 @@ rule = "Render authored steps, checks, prerequisites and frozen references for t
 path = "research finding reproduce"
 mode = "queue"
 args = ["target:FNDref"]
-options = ["approval"]
+options = ["scope-only","approval"]
 body = "none"
 page = false
 result = ["finding","replication_id","job_id","execution_status","verdict","plan_digest"]
@@ -1810,3 +1825,121 @@ name = "qualified-template"
 argv = ["template","payload/create/experiment","--body-only"]
 exit = 0
 expect = "Return one draft TOML bundle with experiment and protocol tables. Exclude generated results, IDs and freeze. Validate it in draft mode."
+
+[[command]]
+path = "research tool capabilities"
+mode = "live"
+args = []
+options = []
+result = ["backends[]","supported_limits[]","missing_controls[]","default_profile?"]
+rule = "Read host capabilities without launching submitted code or revealing operator secrets."
+body = "none"
+page = false
+
+[[command]]
+path = "research run outputs"
+mode = "read"
+args = ["run:RUNref"]
+options = []
+page = true
+result = ["name","artifact_ref","sha256","bytes","media_type","step","path"]
+rule = "Return the sealed outputs for this attempt with workspace-relative paths. Exclude restricted paths unless authorized."
+body = "none"
+
+[[command]]
+path = "research run diagnostics"
+mode = "live"
+args = ["run:RUN"]
+options = ["step","tail-bytes"]
+result = ["phase","events[]","truncated","usage","diagnostics[]","tail","failure?"]
+rule = "Return bounded redacted diagnostics from the selected attempt. Default 4096 bytes, hard cap 65536. No implicit raw file export."
+body = "none"
+page = false
+
+[[command]]
+path = "research results draft"
+mode = "read"
+args = ["experiment:EXP"]
+options = ["input!","body-only"]
+result = ["body","base_revision","selection_digest","coverage","gaps[]"]
+rule = "Read a TOML selection of pinned terminal runs or a campaign revision plus optional pinned analysis outputs. Produce a writable results body and show its base revision. No execution or writes. Require explicit review of outcome and interpretation before results record. Reject stale pins and incompatible units."
+body = "selection"
+page = false
+export = true
+
+[[command]]
+path = "research campaign plan"
+mode = "live"
+args = []
+options = ["input!","body-only"]
+result = ["plan","plan_digest","coverage","budget","blockers[]"]
+rule = "Expand the finite design without allocating IDs or running code. Export the resolved plan for review. Include exact pinned dependencies and ordered member digests."
+body = "campaign"
+page = false
+export = true
+
+[[command]]
+path = "research campaign submit"
+mode = "queue"
+args = []
+options = ["input!","expect-digest!","approval","request-id!","scope-only"]
+result = ["campaign_id","plan_digest","status","cell_count"]
+rule = "Read the exported plan, recompute membership and check the digest. Support --dry-run before authority. Real dispatch requires an explicit campaign approval scoped to the frozen experiment. Commit the reservation before releasing jobs."
+body = "campaign-plan"
+page = false
+
+[[command]]
+path = "research campaign show"
+mode = "read"
+args = ["campaign:CMPref"]
+options = []
+result = ["record","coverage","budget","blockers[]","next_actions[]"]
+rule = "Summarize member outcomes, independent units and spend. The record is also available via generic list, show and history."
+body = "none"
+page = false
+
+[[command]]
+path = "research campaign members"
+mode = "read"
+args = ["campaign:CMPref"]
+options = ["status"]
+page = true
+result = ["key","condition","unit_key","status","attempts[]","selected_run?"]
+rule = "Order by the frozen expansion. Preserve missing cells and the full attempt chain."
+body = "none"
+
+[[command]]
+path = "research campaign pause"
+mode = "control"
+args = ["campaign:CMP"]
+options = ["expect-revision!","reason!"]
+result = ["id","revision","status"]
+rule = "Stop new member claims, keep running attempts supervised and retain reservations."
+body = "none"
+page = false
+
+[[command]]
+path = "research campaign resume"
+mode = "control"
+args = ["campaign:CMP"]
+options = ["expect-revision!","reason!","approval"]
+result = ["id","revision","status","remaining"]
+rule = "Reconcile receipts, authority and unused budget before releasing only unstarted eligible members. Do not rerun completed work."
+body = "none"
+page = false
+
+[[command]]
+path = "research campaign cancel"
+mode = "control"
+args = ["campaign:CMP"]
+options = ["expect-revision!","reason!"]
+result = ["id","revision","status","cancel_requested[]"]
+rule = "Cancel pending members and request termination of owned active work. Preserve observed outcomes and reconcile reservations before release."
+body = "none"
+page = false
+
+[execution]
+interface_version = 1
+scope_only = "Requires --dry-run. A valid scope may still require approval. Missing scopes return INCOMPLETE_PLAN."
+filters = "Use --experiment on run and job lists, --run on jobs, --campaign on runs."
+unsupported = ["dynamic linking", "network", "sealed seeds", "parallel workers", "remote execution", "analysis runs", "post hoc campaign exclusions", "raw log tails", "campaign automation"]

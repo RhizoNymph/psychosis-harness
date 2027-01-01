@@ -177,6 +177,21 @@ if __name__ == "__main__":
         suite = unittest.defaultTestLoader.discover(
             str(BASE / "tests"), pattern="test_*.py"
         )
+        from execution_demo import demo
+        from test_runtime import supported
+
+        from notebook_cli.contract import fingerprint
+
+        def names(group):
+            for x in group:
+                if isinstance(x, unittest.TestSuite):
+                    yield from names(x)
+                else:
+                    yield x.id()
+
+        ids = list(names(suite))
+        vector = SPEC["execution"]
+        assert fingerprint(vector["vector_input"]) == vector["vector_sha256"]
         run = unittest.TextTestRunner().run(suite)
         if not run.wasSuccessful():
             raise SystemExit(1)
@@ -200,7 +215,43 @@ if __name__ == "__main__":
             "Every path checked for registry and help. Success fixtures are selective",
             "Pinned edits, conflict, pagination, migration checks and disagreement",
         ]
+        ready = supported()
+        checks = demo() if ready else []
+        extra = [
+            "Registry and help for all paths. Selective success and failure fixtures.",
+            "Repeated unapproved plan, byte snapshot, scope export and dependency drift.",
+            "Compiled summary and line count with independent declarations and metric units.",
+            "Unavailable launcher, clone, revocation, wider limits, changed input. Expiry matrix incomplete.",
+            "File, memory, CPU, wall, diagnostics, cancellation, wrong units and syscall denials.",
+            "Launch intent interruption, interrupted sealed publication, transaction recovery and duplicate requests. Some crash points untested.",
+            "External agreement, disagreement, explicit missingness, ambiguous measurement rejection and legacy process failure. Null matrix incomplete.",
+            "Four members, partial pairs, retry limit, duplicate submission, pause, resume and cancellation.",
+            "Reviewed pinned draft, stale edit, replay, original output and freeze byte checks.",
+            "Existing migration and historical reads. Combined legacy fixture not verified.",
+            "Baseline occurrence deduplication and redacted diagnostics. Disclosure audit incomplete.",
+            "Disposable installed launchers, parsed responses, output hash, strict validation, reindex and provenance.",
+        ]
         report = {
+            "baseline_tests": [x for x in ids if not x.startswith("test_runtime.")],
+            "execution_tests": [x for x in ids if x.startswith("test_runtime.")],
+            "unit_skipped": [t.id() for t, _ in run.skipped],
+            "digest_vector_verified": True,
+            "execution_demo": "passed" if checks else "skipped",
+            "subprocess_check": checks,
+            "execution_acceptance": [
+                {
+                    "id": f"E{i:02}",
+                    "status": (
+                        "skipped"
+                        if not ready
+                        else "tested"
+                        if i in (3, 12)
+                        else "partial"
+                    ),
+                    "coverage": x,
+                }
+                for i, x in enumerate(extra, 1)
+            ],
             "command": rows,
             "case": vectors,
             "unit_tests": run.testsRun,

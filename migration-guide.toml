@@ -1,0 +1,11 @@
+title = "Moving from CLI 0.1.0 and contracts 1.2.0 to CLI 0.2.0 and contracts 1.3.0"
+steps = [
+ "Stop writers and back up the notebook, history, referenced materials and any sibling .research-outputs directory together. Retain the old CLI.",
+ "Inspect a working copy with research doctor, research gaps and research validate --strict --artifacts. Resolve missing files against verified backups. A copied notebook has no execution authority from its original root.",
+ "Keep old record IDs, dates, ownership, artifact pins, freezes and replication history intact. A missing receipt is a gap. Do not invent dates, receipts, approvals or retrospective runs.",
+ "Existing built-in plans use their original route. For external execution register a new descriptor and create or fork a planned experiment using the new protocol templates. Reference shared artifacts at their original revisions.",
+ "Review and freeze the new design, inspect tool capabilities and export the dry-run scope. Review each root independently as described in operator.toml.",
+ "Run research reindex and compare historical reads and graph paths with the backup. Resolve disagreements before resuming work."
+]
+rollback = "If needed, preserve all new evidence separately and restore the complete pre-upgrade snapshot with the previous CLI. Older readers may reject campaign records and version 2 fields."
+scope = "No bulk conversion runs automatically. The Markdown import commands are separate. Existing undocumented evidence requires human review."

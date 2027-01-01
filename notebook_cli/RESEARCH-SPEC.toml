@@ -3,7 +3,7 @@
 
 [handoff]
 title = "An auditable research notebook for humans and autonomous researchers"
-version = "1.2.0"
+version = "1.3.0"
 cli_spec = "CLI-SPEC.toml"
 status = "proposed"
 language = "Implementation language is open. Share the parser, validators, transaction engine, queries and job executor between the CLI and daemon."
@@ -1882,3 +1882,19 @@ digest cannot apply it. Preview a finding without approval, then obtain approval
 a separate operator context. Queue once, wait, inspect the attempt and distinguish
 a completed disagreement from a worker failure. No human output parsing is allowed.
 """
+
+[records.campaign]
+fields = "experiment!, freeze_ref!, plan_digest!, status!, cells[{}], dependencies[], job_refs[], budget{}, usage{}, policy_ref!, plan{}"
+statuses = ["planned","queued","running","paused","blocked","completed","cancelled"]
+
+[execution]
+manifest_version = 2
+spec = "EXECUTION-HANDOFF.toml"
+backend = "linux-static-v1"
+encoding = "SHA-256 of v1 followed by encoded value. A part is an eight-byte unsigned big-endian length and that many bytes. Tables use d followed by a part containing sorted encoded keys and corresponding encoded values. Arrays use l followed by a part of concatenated encoded elements. Scalars use a part containing UTF-8 Python type name, colon and str(value)."
+outputs = "Append AST pins to a new artifacts revision. Keep verified bytes outside the notebook and retain the job and run manifests."
+vector_input = {z=1,a=[true,"points",4.0]}
+vector_sha256 = "861aa800223ee5a8ebb3ff31ccd8dcd267a0991be28e5cd9dc69df69a785bc82"
+descriptor = "A tool with adapter.interface_version 1 pins one static code_entry, backend and profile_digest. Declare ordered inputs, outputs, observations, seed_mode and parameter_schema. See fixtures/summary-tool.toml."
+protocol = "protocol.execution pins ordered steps and input_bindings. List products and observations in producer order. A campaign additionally fixes the complete ordered membership and aggregate limits. See fixtures/paired-experiment.toml."
+review = "A version 2 job binds approved scope, current root, project identity, exact frozen inputs and profile. A successful receipt establishes execution only. Results drafts require reviewed interpretation."

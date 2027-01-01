@@ -92,6 +92,30 @@ def inspect(s, a):
         for r in s.of("artifacts"):
             for x in r.get("items", []):
                 test(lambda x=x: artifact(s, x), x["id"])
+    if s.cmd == "doctor" or s.cmd == "validate" and s.f.get("artifacts"):
+        from .backend import reconcile
+
+        for j in s.of("job"):
+            if (
+                j["status"] != "succeeded"
+                or j.get("trigger_snapshot", {}).get("version") != 2
+            ):
+                continue
+            try:
+                receipt = reconcile(s, j)
+                require(
+                    receipt and fingerprint(receipt) == j["receipt_digest"],
+                    "Missing or altered receipt",
+                    "INPUT_DRIFT",
+                )
+            except (Error, OSError, KeyError, ValueError, TypeError, AttributeError):
+                issues.append(
+                    {
+                        "code": "INPUT_DRIFT",
+                        "location": j["id"],
+                        "message": "Check sealed receipt and output hashes",
+                    }
+                )
     if s.cmd == "doctor":
         cache = safe(s.root, "generated/catalog.toml")
         if (
@@ -105,10 +129,23 @@ def inspect(s, a):
                     "message": "Run research reindex",
                 }
             )
+        from .execution import blockers, descriptor
         from .jobs import supported
 
         for tool in s.of("tool"):
-            if not supported(tool):
+            if "adapter" in tool:
+                test(lambda tool=tool: descriptor(s, tool), tool["id"])
+                for reason in blockers(
+                    s, {"profiles": [tool["adapter"]["profile_digest"]]}
+                ):
+                    issues.append(
+                        {
+                            "code": "LIMIT_UNSUPPORTED",
+                            "location": tool["id"],
+                            "message": reason,
+                        }
+                    )
+            elif not supported(tool):
                 issues.append(
                     {
                         "code": "LIMIT_UNSUPPORTED",
@@ -280,6 +317,32 @@ def query(s, a, env):
     f = s.f
     if c in ("validate", "scan", "doctor", "synthesis check"):
         return inspect(s, a)
+    if c == "tool capabilities":
+        from .execution import capabilities
+
+        return capabilities()
+    if c in ("run outputs", "run diagnostics"):
+        run = s.resolve(a["run"], "run")
+        if c == "run outputs":
+            return run.get("outputs", [])
+        job = s.resolve(run["job_id"])
+        diagnostics = job.get("diagnostics", [])
+        if "step" in f:
+            diagnostics = [x for x in diagnostics if x.get("step") == f["step"]]
+        tail = (
+            "[diagnostic content redacted]"
+            if any(sum(d.get("log_bytes", {}).values()) for d in diagnostics)
+            else ""
+        )
+        return dict(
+            tail=tail[: f.get("tail-bytes", 4096)],
+            phase=job.get("phase", job["status"]),
+            events=job.get("events", []),
+            truncated=job.get("truncated", False),
+            usage=job.get("usage", {}),
+            diagnostics=diagnostics,
+            **({"failure": job["failure"]} if job.get("failure") else {}),
+        )
     if c == "reindex":
         return index(s)
     r = s.resolve(a["target"]) if "target" in a else None
@@ -323,7 +386,26 @@ def query(s, a, env):
             require(
                 status in STATUS.get(k, []), "Unsupported status", "INVALID_ARGUMENT"
             )
-        rows = [summary(s, x) for x in s.of(k)]
+        rows = []
+        for key, kind in [
+            ("experiment", "experiment"),
+            ("run", "run"),
+            ("campaign", "campaign"),
+        ]:
+            if key in f:
+                s.resolve(f[key], kind)
+        for x in s.of(k):
+            if "run" in f and f["run"] not in x["run_refs"]:
+                continue
+            if (
+                "experiment" in f
+                and x.get("experiment", x.get("trigger_snapshot", {}).get("experiment"))
+                != f["experiment"]
+            ):
+                continue
+            if "campaign" in f and x.get("campaign") != f["campaign"]:
+                continue
+            rows.append(summary(s, x))
         return sorted(
             [
                 x
@@ -344,6 +426,7 @@ def query(s, a, env):
         state = s.resolve("STATE")
         return {
             "record": state,
+            "execution": execution_summary(s),
             "changes": changes(s, state.get("as_of_transaction")),
             "next_actions": state.get("next_actions", []),
             "active_directions": [
@@ -365,6 +448,33 @@ def query(s, a, env):
         if c == "diff":
             require(left["id"] == right["id"], "Different records", "INVALID_REFERENCE")
             return {"diff": {"entries": diff}}
+        if c == "run compare" and left.get("manifest", {}).get("version") == 2:
+
+            def hashes(r):
+                return {x["name"]: x["sha256"] for x in r.get("outputs", [])}
+
+            def metrics(r):
+                return {
+                    x["metric"]: [x["unit"], x.get("value", x.get("missing_reason"))]
+                    for x in r.get("observations", [])
+                }
+
+            comparable = (
+                left["status"] == right["status"] == "succeeded"
+                and left["freeze_ref"] == right["freeze_ref"]
+                and left.get("unit_key") == right.get("unit_key")
+            )
+            return {
+                "comparison": {
+                    "comparable": comparable,
+                    "byte_equal": comparable and hashes(left) == hashes(right),
+                    "metric_agreement": comparable and metrics(left) == metrics(right),
+                    "differences": diff,
+                    "limitations": []
+                    if comparable
+                    else ["Different units, freezes or incomplete attempts"],
+                }
+            }
         if c == "experiment compare":
             for key in ("protocol", "artifacts", "results"):
 
@@ -481,6 +591,25 @@ def query(s, a, env):
                 if x["kind"] == "direction" and not x.get("findings"):
                     reasons.append("No linked findings")
                 reasons += x.get("reproduction", {}).get("gaps", [])
+                if (
+                    x["kind"] == "run"
+                    and x["status"] == "succeeded"
+                    and not x.get("receipt")
+                ):
+                    reasons.append("Legacy run lacks a sealed output receipt")
+                if x["kind"] == "job" and x["status"] in (
+                    "blocked",
+                    "failed",
+                    "unknown",
+                    "interrupted",
+                ):
+                    reasons.append("Inspect job events for " + x["status"] + " work")
+                if x["kind"] == "campaign":
+                    from .campaign import coverage
+
+                    missing = coverage(x["cells"])["missing"]
+                    if missing:
+                        reasons.append(f"{missing} cells lack a usable selection")
             if c == "conflicts" and (
                 x.get("status") == "contested"
                 or x.get("verdict") == "disagreed"
@@ -509,3 +638,23 @@ def query(s, a, env):
                     )
         return rows
     raise Error("USAGE", "Unsupported query " + c)
+
+
+def execution_summary(s):
+    from .campaign import coverage
+
+    return {
+        "campaigns": [
+            {"id": r["id"], "status": r["status"], "coverage": coverage(r["cells"])}
+            for r in s.of("campaign")
+        ],
+        "blocked_jobs": [x["id"] for x in s.of("job") if x["status"] == "blocked"],
+        "failed_attempts": [
+            x["id"]
+            for x in s.of("job")
+            if x["status"] in ("failed", "unknown", "interrupted")
+        ],
+        "pending_reviews": [
+            x["id"] for x in s.of("proposal") if x["status"] == "pending"
+        ],
+    }

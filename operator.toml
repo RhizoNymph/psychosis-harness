@@ -1,5 +1,5 @@
 title = "Local research notebook operator guide"
-version = "0.1.0"
+version = "0.2.0"
 
 [installation]
 platform = "Python 3.11 or newer on Linux, local filesystem with flock, IANA time zone data. Tested on Python 3.14. Windows, network filesystems and multi-host writers are unsupported."
@@ -9,7 +9,7 @@ launchers = "Run ./research and ./researchd from this checkout after the build. 
 demo = ".venv/bin/python tests/demo.py"
 tests = [".venv/bin/python -m unittest discover -s tests -v", ".venv/bin/python tests/contract.py"]
 offline = "With dependencies installed, the demo runs entirely offline in a temporary directory. It injects a clock and a temporary operator configuration in the test process. It deletes the scratch notebook on exit. No model, server or Git repository is needed."
-contracts = ["notebook_cli/CLI-SPEC.toml", "notebook_cli/RESEARCH-SPEC.toml"]
+contracts = ["notebook_cli/CLI-SPEC.toml", "notebook_cli/RESEARCH-SPEC.toml", "notebook_cli/EXECUTION-HANDOFF.toml"]
 
 [authoring]
 start = [
@@ -54,6 +54,7 @@ root = "/absolute/path/to/research"
 project_uuid = "replace-with-project-uuid"
 operator = false
 policy_digests = []
+profiles = []
 '''
 authorization = """
 Register a reviewed descriptor with research tool register --input verifier.toml --slug verifier.
@@ -109,8 +110,90 @@ extensions.migration. It refuses diverged targets. Original files remain untouch
 
 [limitations]
 coverage = "The test report distinguishes parser checks from workflow coverage. Full behavioral conformance for all commands and all acceptance scenarios remains unverified."
-execution = "Only the built-in synthetic verifier, count and window-means adapters and test failure variants can execute. Arbitrary programs, network calls, external isolation, automatic process retries and general unknown-process reconciliation are unsupported. Unsupported executable plans are blocked. Built-ins run in-process, with bounded input checks and elapsed/output checks, without hard OS resource isolation."
+execution = "The original built-ins remain in-process and lack hard isolation. Version 2 execution requires the Linux profile below. An absent backend blocks launch."
 scheduling = "The scheduler supports local checks and pinned reproductions. Advanced catch-up, dependency ordering, event coalescing, cancellation during a synchronous built-in, and missed-range reporting are incomplete. Review proposals are drafts for human work."
 migration = "The importer inventories Markdown and supports a subset of editable record types. Cross-batch references, original experiment reconstruction, journal migration, and merges that retire a week are unsupported. No existing research data was imported."
 science = "Some nested schema, synthesis, provenance, novelty and evidence constraints require manual review. The supplied synthetic checks establish software behavior only. The archived Phase I CSV was not supplied or verified."
 storage = "Each invocation loads committed metadata and record history from disk. Large notebooks may be slow. Keep backups. Recovery and manual adoption cover cooperative writers, without protection against hostile users rewriting history."
+
+[external_execution]
+demo = ".venv/bin/python tests/execution_demo.py"
+offline = """
+With Python dependencies, GCC, recent Linux headers, static libc and static libseccomp
+installed, the demo builds a temporary launcher and adapter. It installs the CLI
+in a disposable environment with a test account directory, parses the machine
+responses and deletes the workspace on exit. No system policy changes are needed.
+Run tests/contract.py to regenerate test-report.toml including skipped checks.
+"""
+build = "gcc -O2 -static runtime/runner.c -lseccomp -o research-runner"
+review = """
+Build in a clean checkout. Review the launcher source, compiler and resulting
+binary before installing it as research-runner alongside trust.toml in the
+account directory. Use owner-only directory permissions and launcher mode 0500.
+Check sha256sum research-runner against research tool capabilities. The digest
+pins these launcher bytes. It does not attest the kernel or all host settings.
+Put the reviewed digest in profiles on each authorized account. Keep policy_digests
+empty until reviewing a specific plan. An operator must independently verify the
+code, data, arguments, limits, target, pinned revisions and local policy.
+"""
+templates = ["fixtures/summary-tool.toml", "fixtures/summary-experiment.toml", "fixtures/count-tool.toml", "fixtures/count-experiment.toml", "fixtures/paired-tool.toml", "fixtures/paired-experiment.toml"]
+prepare = """
+Compile the matching fixtures/execution source with gcc -O2 -static. Register
+the input CSV and executable as local input and code artifacts on a materials
+experiment. Use the returned pins in the descriptor and protocol, including
+code_entry and input_bindings. Replace the zero digests with the executable and
+launcher hashes. Register the descriptor, set tool_ref to its exact revision,
+create a new experiment and freeze it. The example IDs assume fresh fixture data.
+Use tests/execution_demo.py as the executable example for fresh identifiers.
+"""
+example = [
+ "research tool capabilities",
+ "research tool inspect TOOL-fixture-summary",
+ "research run enqueue EXP-000002 --tool TOOL-fixture-summary --dry-run",
+ "research run enqueue EXP-000002 --tool TOOL-fixture-summary --dry-run --scope-only > scope.toml",
+ "research approve TOOL-fixture-summary --input scope.toml --reason Reviewed",
+ "research run enqueue EXP-000002 --tool TOOL-fixture-summary --approval APR-000001 --request-id summary-1",
+ "researchd --root research --once",
+ "research run outputs RUN-000001",
+ "research run diagnostics RUN-000001",
+ "research results draft EXP-000002 --input selection.toml --body-only > draft.toml"
+]
+review_results = """
+Before approval add the reviewed scope policy_digest to the external allowlist.
+For selection.toml use runs = ["RUN-000001@3"] with the actual successful revision.
+Check artifact hashes, denominators and units. Complete the interpretation and
+outcome in draft.toml. Use results record with the current results revision.
+Regenerate stale drafts. Replay requires fresh review of the pinned manifest.
+Use research run compare RUN-000001 RUN-000002 for metric and byte comparisons.
+"""
+campaign = """
+In the paired design substitute the planned experiment and freeze identifiers
+before freezing. Export protocol.execution.campaign as the top-level contents of
+design.toml. Run research campaign plan --input design.toml --body-only > plan.toml.
+Preview research campaign submit --input plan.toml --expect-digest DIGEST --dry-run.
+Export the same preview with --scope-only and approve the pinned freeze target.
+Submit with --approval and --request-id. Inspect campaign show before retry.
+Pause, resume and cancel require --expect-revision and --reason. Pause prevents new
+dispatch. Only transient prelaunch failures can retry within the original budget.
+A single reservation covers up to 32 cells with at most eight attempts each.
+Units supply explicit seeds shared across conditions. Use complete_pairs for
+paired analysis. Failed attempts stay visible. No parallel or adaptive execution,
+post hoc exclusions, separate analysis runs or campaign scheduling is implemented.
+"""
+storage = """
+Keep the sibling .research-outputs directory with the notebook backup. Publication
+uses a sealed attempt directory and a notebook transaction. An interrupted worker
+can recover a verified receipt on the next --once. Investigate unknown attempts
+manually. Preserve .incomplete-* directories as unverified material. Never count
+them as observations. Read-only file modes do not protect against the file owner.
+"""
+
+[capabilities.linux_static_v1]
+requires = "Linux x86-64, Landlock ABI 3+, seccomp, close_range, pidfd, accessible /proc/self/fd and executable temporary storage. Capability probes are preliminary. Setup failure aborts execution."
+code = "One static ET_EXEC ELF per step. No interpreter, dynamic libraries, shell expansion, new processes, threads or network. Use only public inputs."
+files = "Read staged request.toml and inputs. Write only precreated outputs including result.toml and scratch/data. File size is capped at the smaller of scratch_bytes and remaining output_bytes divided by output file count."
+limits = "Address space and integer CPU seconds use rlimits. Wall time uses a pidfd watchdog. CPU charges across steps are conservative. This is not a host-wide CPU, disk, or resident memory quota."
+diagnostics = "Stream counts and truncation markers only. Tail requests receive at most a redaction marker. Do not supply secrets in descriptors, requests or artifacts. Public outputs remain readable."
+reproducibility = "The profile permits system entropy for libc. A seed records intent and cannot guarantee deterministic code. No technical blinding or sealed seed store."
+[capabilities.other_hosts]
+available = "Offline inspection and planning where the baseline Linux CLI runs. Missing controls or trust block external dispatch. No weaker fallback."

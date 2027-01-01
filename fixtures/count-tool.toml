@@ -1,0 +1,50 @@
+title = "Synthetic count"
+executable = "program"
+arguments = []
+cwd = "."
+version = "1"
+executable_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+input_schema = "request.toml"
+network = false
+idempotent = true
+purpose = "Synthetic count test"
+acceptable_exit_codes = [0]
+code_artifacts = ["AST-000002@3"]
+
+[resource_limits]
+wall_seconds = 10
+cpu_seconds = 5
+memory_bytes = 134217728
+processes = 1
+scratch_bytes = 65536
+output_bytes = 65536
+log_bytes = 4096
+
+[adapter]
+interface_version = 1
+backend = "linux-static-v1"
+profile_digest = "0000000000000000000000000000000000000000000000000000000000000000"
+code_entry = "AST-000002@3"
+deterministic = true
+seed_mode = "none"
+
+[adapter.parameter_schema]
+
+[[adapter.inputs]]
+name = "sample"
+path = "sample.csv"
+media_type = "text/csv"
+columns = ["value"]
+required = true
+
+[[adapter.outputs]]
+name = "lines"
+path = "lines.txt"
+media_type = "text/plain"
+required = true
+
+[[adapter.observations]]
+metric = "length"
+unit = "lines"
+type = "integer"
+required = true

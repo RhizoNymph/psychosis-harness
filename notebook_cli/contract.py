@@ -21,7 +21,7 @@ assert VERSION == SPEC["handoff"]["version"]
 ALIASES = CLI["aliases"]
 KINDS = ALIASES["list_show"]
 SLUG = r"[a-z0-9]+(?:-[a-z0-9]+)*"
-IDENT = rf"(?:PROJECT|STATE|OVERVIEW|PRINCIPLES|THEORY|RIVALS|CONFLICTS|UNKNOWNS|WEEK-[0-9]{{4,}}|TOOL-{SLUG}|(?:EXP|DIR|FND|RUN|LOG|DAY|AST|LIT|ART|TLK|INT|COD|DAT|REP|DEC|CON|AUT|PRP|APR|JOB|TXN)-[0-9]{{6,}}|EXP-[0-9]{{6,}}\.(?:protocol|results|artifacts|freeze))"
+IDENT = rf"(?:PROJECT|STATE|OVERVIEW|PRINCIPLES|THEORY|RIVALS|CONFLICTS|UNKNOWNS|WEEK-[0-9]{{4,}}|TOOL-{SLUG}|(?:EXP|DIR|FND|RUN|LOG|DAY|AST|LIT|ART|TLK|INT|COD|DAT|REP|DEC|CON|AUT|PRP|APR|JOB|CMP|TXN)-[0-9]{{6,}}|EXP-[0-9]{{6,}}\.(?:protocol|results|artifacts|freeze))"
 REF = IDENT + r"(?:@[1-9][0-9]*)?"
 
 
@@ -116,6 +116,7 @@ def registry():
             "direction": "both",
             "order": "recorded",
             "timeout-seconds": 60,
+            "tail-bytes": 4096,
             "poll-seconds": 5,
             "depth": 32 if path.endswith(" tree") else 2,
         }
@@ -213,6 +214,7 @@ def typed(k, v, t):
                 "limit": 500,
                 "depth": 32,
                 "timeout-seconds": 86400,
+                "tail-bytes": 65536,
                 "poll-seconds": 3600,
             }.get(k, 10**18)
         )
@@ -388,4 +390,17 @@ def parse(argv, service=False):
     require(not words, "Unexpected argument", "USAGE")
     if "bound" in c and c["canonical"] in ("research create", "research list"):
         a["kind"] = c["bound"]
+    if f.get("scope-only"):
+        require(
+            f.get("dry-run") and f.get("format") != "human",
+            "Use --scope-only with --dry-run",
+            "USAGE",
+        )
+    for key, kinds in {
+        "run": ["job"],
+        "experiment": ["job", "run"],
+        "campaign": ["run"],
+    }.items():
+        if key in f:
+            require(a.get("kind") in kinds, "Unsupported list filter", "INVALID_OPTION")
     return c, a, f

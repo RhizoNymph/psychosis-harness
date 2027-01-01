@@ -80,7 +80,7 @@ def local(cmd, a, f):
     if cmd == "help":
         return help_for(a["path"])
     if cmd == "version":
-        return {"cli_version": VERSION, "schema_version": 1, "build": "0.1.0"}
+        return {"cli_version": VERSION, "schema_version": 1, "build": "0.2.0"}
     if cmd == "commands":
         return [
             v
@@ -263,6 +263,16 @@ def execute(s, c, a, raw, env):
             "root": str(s.root),
             "created": not s.snapshot,
         }
+    elif cmd == "results draft":
+        from .drafts import draft
+
+        result = draft(s, a["experiment"], b)
+        if f.get("body-only"):
+            return result["body"]
+    elif cmd.startswith("campaign "):
+        from .campaign import command
+
+        result = command(s, a, b)
     elif cmd.startswith("log "):
         result = journal(s, a, b)
     elif cmd.startswith("migrate "):
@@ -297,6 +307,21 @@ def execute(s, c, a, raw, env):
         owner = result.get("manifest_id", result["id"])
         result["revision"] = s.records[owner]["revision"]
     if dry:
+        s.preview.update(
+            blocker_details=[
+                {
+                    "code": "APPROVAL_REQUIRED"
+                    if "approval" in reason
+                    else "LIMIT_UNSUPPORTED",
+                    "message": reason,
+                    "recovery": "Inspect tool capabilities and the reviewed policy.",
+                }
+                for reason in s.blockers
+            ]
+        )
+        if f.get("scope-only"):
+            require("scope" in s.preview, "No executable scope", "INCOMPLETE_PLAN")
+            return s.preview["scope"]
         paths = []
         for i in s.changed():
             path = s.paths[i]
@@ -434,6 +459,7 @@ def main(service=False):
     f = {}
     machine = (
         "--body-only" in argv
+        or "--scope-only" in argv
         or "--format=toml" in argv
         or any(x == "--format" and y == "toml" for x, y in itertools.pairwise(argv))
     )
@@ -463,7 +489,11 @@ def main(service=False):
         status = e.status
     if machine:
         sys.stdout.write(
-            dump(env["result"] if f.get("body-only") and not status else env)
+            dump(
+                env["result"]
+                if (f.get("body-only") or f.get("scope-only")) and not status
+                else env
+            )
         )
     elif status:
         error = env["errors"][0]

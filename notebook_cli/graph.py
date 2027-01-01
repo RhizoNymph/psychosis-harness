@@ -10,6 +10,10 @@ LINKS = {
     "experiment": "directions depends_on prior_art",
 }
 TARGETS = {
+    "code_entry": "artifact",
+    "artifact_ref": "artifact",
+    "campaign": "campaign",
+    "job_refs": "job",
     "followups": "direction",
     "directions": "direction",
     "findings": "finding",
@@ -112,6 +116,11 @@ def links(r, d, path=""):
         if k in (
             "extensions",
             "manifest",
+            "receipt",
+            "plan",
+            "binding",
+            "parameter_schema",
+            "input_bindings",
             "trigger_snapshot",
             "parameters",
             "days",
@@ -120,6 +129,8 @@ def links(r, d, path=""):
             "arguments",
             "environment",
         ):
+            continue
+        if k == "campaign" and isinstance(v, dict):
             continue
         if k == "items" and r["kind"] == "artifacts":
             continue
@@ -191,6 +202,8 @@ def edges(s, validate=False):
                     kind = None
                 if k == "concepts":
                     require("@" in x, "Pin concept definition revisions")
+                if k == "retry_of" and r["kind"] == "run":
+                    kind = "run"
                 s.resolve(x, kind)
                 if k in LINKS.get(r["kind"], "").split():
                     require((k, x) not in seen, "Duplicate edge")

@@ -87,7 +87,15 @@ def validate(s):
                 for ref in evidence.get("artifacts", []):
                     require(
                         s.resolve(ref, "artifact")["owner_id"]
-                        == exp["id"] + ".artifacts",
+                        == exp["id"] + ".artifacts"
+                        or ref
+                        in s.records.get(exp["id"] + ".freeze", {})
+                        .get("manifest", {})
+                        .get("inputs", {})
+                        or any(
+                            ref in s.resolve(x).get("input_artifacts", [])
+                            for x in evidence.get("runs", [])
+                        ),
                         "Artifact belongs to another experiment",
                     )
             if r["reproduction"]["readiness"] == "ready":
@@ -203,6 +211,10 @@ def create(s, k, b, slug=None):
             s.add(component, body, i + "." + component, folder + component + ".toml")
         return r
     if k == "tool":
+        if "adapter" in b:
+            from .execution import descriptor
+
+            descriptor(s, b)
         require(slug, "Supply a tool slug", "USAGE")
         return s.add(
             k,
@@ -441,6 +453,31 @@ def freeze(s, r):
         "seeds": p.get("seeds", []),
         "seed_plan": p.get("seed_plan", "Deterministic seeds"),
     }
+    if "execution" in p:
+        from .execution import bindings, blockers
+
+        if r["mode"] == "confirmatory":
+            require(
+                all(
+                    p.get(k)
+                    for k in (
+                        "population",
+                        "inclusion_rules",
+                        "missingness_policy",
+                        "multiple_testing",
+                        "contrasts",
+                    )
+                ),
+                "Incomplete confirmation rules",
+            )
+        graph = bindings(s, p["execution"], p["resource_limits"])
+        m.update(graph=graph, version=2)
+        s.preview.update(
+            graph=graph,
+            design_digest=fingerprint(m),
+            limits=graph["limits"],
+            missing_controls=blockers(s, graph),
+        )
     fr = s.add(
         "freeze",
         {
@@ -572,6 +609,17 @@ def mutation(s, a, b):
         result.update(id=b["id"], manifest_id=r["id"])
     elif c == "results record":
         e = s.resolve(ref)
+        if (
+            "selection" in b
+            or "selection_digest" in b
+            or any(
+                s.resolve(x, "run").get("manifest", {}).get("version") == 2
+                for x in b.get("runs", [])
+            )
+        ):
+            from .drafts import review
+
+            review(s, ref, b)
         if r["outcome"] != "pending":
             require(f.get("reason"), "Amending results requires --reason", "USAGE")
         require(

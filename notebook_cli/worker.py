@@ -1,10 +1,10 @@
 import csv
-import math
 import signal
 import time
 import uuid
 from zoneinfo import ZoneInfo
 
+from . import backend, legacy
 from .contract import Error, dt, dump, fingerprint, require
 from .domain import create, validate
 from .jobs import (
@@ -116,6 +116,16 @@ def schedule(s):
 def verify(s, j):
     require(not s.drift(), "Unadopted changes", "INPUT_DRIFT")
     m = j["trigger_snapshot"]
+    require(
+        m.get("version", 1) in (1, 2),
+        "Unsupported execution version",
+        "UNSUPPORTED_SCHEMA",
+    )
+    if "campaign" in j:
+        from .campaign import verify_member
+
+        verify_member(s, j)
+        return
     if "automation_ref" in j:
         r = s.resolve(j["automation_ref"].split("@")[0])
         require(
@@ -155,86 +165,13 @@ def verify(s, j):
     )
 
 
-def measurements(s, m):
-    start = time.monotonic()
-    values = {}
-    steps = []
-    code = 0
-    for step in m["steps"]:
-        tool = s.resolve(step["tool_ref"])
-        name = tool["executable"]
-        params = step.get("parameters", {})
-        if name == "builtin:failure":
-            raise Error("JOB_FAILED", "Verifier invariant failed")
-        if name == "builtin:nonzero":
-            code = 3
-        require(
-            code in tool.get("acceptable_exit_codes", [0]),
-            "Unexpected exit",
-            "JOB_FAILED",
-        )
-        if name == "builtin:window-means":
-            if params.get("task") == "select":
-                item = s.resolve(step["inputs"][0])
-                require(item["bytes"] <= 8 * 1024**2, "Input too large", "JOB_FAILED")
-                groups = {"fixation": {}, "templating": {}}
-                with (s.root.parent / item["path"]).open() as f:
-                    for row in csv.DictReader(f):
-                        group = groups[row["condition"]]
-                        key = row["replicate"]
-                        value = float(row[params["column"]])
-                        require(
-                            key not in group and math.isfinite(value),
-                            "Invalid replicate",
-                            "JOB_FAILED",
-                        )
-                        group[key] = value
-                for k, v in groups.items():
-                    require(
-                        len(v) == params[k + "_n"], "Incomplete coverage", "JOB_FAILED"
-                    )
-                values["window_rows"] = sum(map(len, groups.values()))
-            elif params.get("task") == "means":
-                for k, v in groups.items():
-                    values[k + "_mean"] = math.fsum(v.values()) / len(v)
-            else:
-                raise Error("JOB_FAILED", "Unknown window task")
-        else:
-            require(
-                step["outputs"] == ["row_count"],
-                "Unsupported verifier metric",
-                "JOB_FAILED",
-            )
-            values["row_count"] = len((1, 2, 3, 4))
-            if m["inputs"]:
-                item = s.resolve(m["inputs"][0])
-                require(item["bytes"] <= 8 * 1024**2, "Input too large", "JOB_FAILED")
-                with (s.root.parent / item["path"]).open() as f:
-                    values["row_count"] = sum(1 for _ in csv.DictReader(f))
-        steps.append(
-            {
-                "order": step["order"],
-                "status": "succeeded",
-                "inputs": step.get("inputs", []),
-                "outputs": step["outputs"],
-            }
-        )
-        require(
-            time.monotonic() - start <= m["limits"].get("wall_seconds", 30),
-            "Timeout",
-            "JOB_FAILED",
-        )
-    require(
-        len(dump(values).encode()) <= m["limits"].get("output_bytes", 65536),
-        "Output limit",
-        "JOB_FAILED",
-    )
-    return values, steps, code
-
-
 def persist(s, env):
-    validate(s)
+    if s.of("campaign"):
+        from .campaign import refresh
+
+        refresh(s)
     s.prepare()
+    validate(s)
     env.update(s.commit({}))
 
 
@@ -247,13 +184,36 @@ def update_attempt(s, j, status, values, steps, code):
     for i in ids:
         r = s.resolve(i)
         if i.startswith("RUN"):
+            if m.get("version") == 2:
+                r["phase"] = j["phase"]
+                r["checks"] = [
+                    dict(
+                        name=x["metric"],
+                        passed="value" in x,
+                        unit=x["unit"],
+                        **(
+                            {"value": x["value"]}
+                            if "value" in x
+                            else {"detail": x["missing_reason"]}
+                        ),
+                    )
+                    for x in r.get("observations", [])
+                ]
+                if j.get("failure"):
+                    r["failure"] = j["failure"]
             r.update(status=status)
             if finished:
                 r.update(
                     finished_at=s.now,
                     exit_code=code,
-                    checks=[
-                        {"name": k, "passed": status == "succeeded", "value": v}
+                    checks=r["checks"]
+                    if m.get("version") == 2
+                    else [
+                        {
+                            "name": k,
+                            "passed": status == "succeeded",
+                            "value": v["value"],
+                        }
                         for k, v in values.items()
                     ],
                 )
@@ -268,15 +228,9 @@ def update_attempt(s, j, status, values, steps, code):
             r.update(execution_status=status)
             refs.append(r["finding"])
             if finished:
-                observations = {
-                    k: {
-                        "value": v,
-                        "unit": "rows"
-                        if k in ("row_count", "window_rows")
-                        else "divisions per population per 50 steps",
-                    }
-                    for k, v in values.items()
-                }
+                observations = values
+                if m.get("version") == 2:
+                    observations = {x["metric"]: x for x in r.get("observations", [])}
                 verdict, rows = evaluate(m["recipe"], observations)
                 r.update(
                     ended_at=s.now,
@@ -315,6 +269,34 @@ def update_attempt(s, j, status, values, steps, code):
                 "job_id": j["id"],
             },
         )
+
+
+def recover_attempt(s, j):
+    status = "unknown"
+    code = 1
+    steps = []
+    if j["trigger_snapshot"].get("version") == 2:
+        j.update(phase="unknown")
+        try:
+            receipt = backend.reconcile(s, j)
+            if receipt and not j.get("cancel_requested"):
+                verify(s, j)
+                backend.publish(s, j, receipt)
+                steps = receipt["steps"]
+                code = steps[-1]["usage"]["exit_code"]
+                status = "succeeded"
+        except (ValueError, KeyError, TypeError, OSError, Error, csv.Error):
+            j["failure"] = "Unverified completion. Review sealed evidence."
+    j["attempts"][-1].update(status=status, ended_at=s.now)
+    event(
+        s,
+        j,
+        status,
+        "Recovered verified receipt"
+        if status == "succeeded"
+        else "Worker exited before verified completion",
+    )
+    update_attempt(s, j, status, {}, steps, code)
 
 
 def service(root, f, env, clock):
@@ -376,8 +358,7 @@ def service(root, f, env, clock):
                     }
                 for j in s.of("job"):
                     if j["status"] == "running":
-                        event(s, j, "unknown", "Worker exited before completion")
-                        update_attempt(s, j, "unknown", {}, [], 1)
+                        recover_attempt(s, j)
                 if not state["paused"]:
                     schedule(s)
                 if s.changed():
@@ -385,7 +366,13 @@ def service(root, f, env, clock):
                 queue = [
                     j["id"]
                     for j in s.of("job")
-                    if j["status"] == "queued" and j["scheduled_at"] <= s.now
+                    if j["status"] == "queued"
+                    and j["scheduled_at"] <= s.now
+                    and not (
+                        "campaign" in j
+                        and s.resolve(j["campaign"])["status"]
+                        in ("paused", "cancelled")
+                    )
                 ][:32]
             for i in queue:
                 with lock(root):
@@ -395,6 +382,11 @@ def service(root, f, env, clock):
                         break
                     j = s.resolve(i)
                     if j["status"] != "queued":
+                        continue
+                    if "campaign" in j and s.resolve(j["campaign"])["status"] in (
+                        "paused",
+                        "cancelled",
+                    ):
                         continue
                     try:
                         verify(s, j)
@@ -414,22 +406,77 @@ def service(root, f, env, clock):
                             }
                         ],
                     )
+                    external = j["trigger_snapshot"].get("version") == 2
+                    if external:
+                        j.update(phase="prepared", backend_handle=lease + "/" + i)
+                        event(s, j, "claimed", "Verified pins and reserved execution")
+                        j.update(phase="launch-intent")
                     event(s, j, "running", "Worker started")
                     update_attempt(s, j, "running", {}, [], 0)
                     persist(s, env)
+                progress = []
+                failure = ""
+                transient = False
                 status = "succeeded"
                 values = {}
                 steps = []
                 code = 0
                 try:
-                    if j["action"] in MAINTENANCE:
+                    if external:
+
+                        def control(phase=None, job_id=i, progress=progress):
+                            with lock(root):
+                                snapshot = load()
+                                live = snapshot.resolve(job_id)
+                                state = daemon_state(snapshot)
+                                require(
+                                    live.get("lease_owner") == lease
+                                    and live["status"] == "running",
+                                    "Expired worker",
+                                    "LEASE_CONFLICT",
+                                )
+                                require(
+                                    not live.get("cancel_requested")
+                                    and not (
+                                        state["stop_requested"]
+                                        and not state["draining"]
+                                    ),
+                                    "Cancellation requested",
+                                    "JOB_CANCELLED",
+                                )
+                                verify(snapshot, live)
+                                if phase and live.get("phase") != phase:
+                                    live["phase"] = phase
+                                    event(
+                                        snapshot,
+                                        live,
+                                        "running",
+                                        "Step "
+                                        + str(len(progress) + (phase == "launched"))
+                                        + " "
+                                        + phase,
+                                    )
+                                    persist(snapshot, env)
+                                write(
+                                    safe(root, "generated/heartbeat.toml"),
+                                    dump(
+                                        {"lease": lease, "heartbeat": snapshot.now}
+                                    ).encode(),
+                                )
+
+                        receipt = backend.execute(s, j, control, progress)
+                        steps = receipt["steps"]
+                        code = steps[-1]["usage"]["exit_code"]
+                    elif j["action"] in MAINTENANCE:
                         validate(s)
                         if j["action"] == "audit-artifacts":
                             for r in s.of("artifacts"):
                                 for x in r.get("items", []):
                                     artifact(s, x)
                     else:
-                        values, steps, code = measurements(s, j["trigger_snapshot"])
+                        values, steps, code = legacy.measurements(
+                            s, j["trigger_snapshot"]
+                        )
                 except (
                     Error,
                     ValueError,
@@ -439,9 +486,16 @@ def service(root, f, env, clock):
                     IndexError,
                     UnboundLocalError,
                     csv.Error,
-                ):
-                    status = "failed"
-                    code = 1
+                    OverflowError,
+                ) as exc:
+                    transient = isinstance(exc, backend.LaunchUnavailable)
+                    status = "interrupted" if transient else "failed"
+                    failure = (
+                        exc.info["code"]
+                        if isinstance(exc, Error)
+                        else "Invalid output or unavailable runtime"
+                    )
+                    code = progress[-1]["exit_code"] if progress else 1
                 with lock(root):
                     s = load()
                     j = s.resolve(i)
@@ -464,6 +518,45 @@ def service(root, f, env, clock):
                             status = "failed"
                             values = {}
                             code = 1
+                    if external:
+                        j["diagnostics"] = [
+                            dict(row, step=step["name"])
+                            for step, row in zip(
+                                j["trigger_snapshot"]["steps"], progress
+                            )
+                        ]
+                        j["truncated"] = any(row["truncated"] for row in progress)
+                        if status == "succeeded":
+                            try:
+                                sealed = backend.reconcile(s, j)
+                                require(
+                                    sealed == receipt,
+                                    "Sealed bytes changed",
+                                    "INPUT_DRIFT",
+                                )
+                                backend.publish(s, j, sealed)
+                            except (
+                                Error,
+                                ValueError,
+                                OSError,
+                                KeyError,
+                                TypeError,
+                                csv.Error,
+                            ):
+                                status = "failed"
+                                failure = "Unverified receipt"
+                        if status != "succeeded":
+                            j.update(
+                                phase="incomplete",
+                                failure=failure or status,
+                                retryable=transient and status == "interrupted",
+                            )
+                            j["usage"] = {
+                                "cpu_seconds": sum(x["cpu_seconds"] for x in progress),
+                                "peak_bytes": max(
+                                    (x["peak_bytes"] for x in progress), default=0
+                                ),
+                            }
                     if status == "succeeded" and j["action"] == "reindex":
                         from .queries import index
 
@@ -491,7 +584,7 @@ def service(root, f, env, clock):
                     update_attempt(s, j, status, values, steps, code)
                     persist(s, env)
                     processed += 1
-                    if status == "failed":
+                    if status in ("failed", "interrupted"):
                         failures.append(i)
             if mode == "once":
                 break
