@@ -440,8 +440,13 @@ class Trace:
                 target.startswith("TOOL-") and "@" in target
             ):
                 self.follow(ref, re.sub(r"\[\d+\]", "", edge["source_field"]), target)
-        if kind == "experiment" and r["id"] + ".freeze" in self.heads:
-            self.follow(ref, "freeze", r["id"] + ".freeze")
+        if kind == "experiment":
+            # Snapshot context is distinct from the finding's own citations
+            # and from the original documents pinned at freeze time.
+            for field in ("results", "artifacts"):
+                self.follow(ref, "snapshot." + field, r["id"] + "." + field)
+            if r["id"] + ".freeze" in self.heads:
+                self.follow(ref, "freeze", r["id"] + ".freeze")
         if "manifest" in r and kind in ("freeze", "run", "replication"):
             m = r["manifest"]
             check(fingerprint(m) == r["plan_digest"], "Plan digest mismatch")

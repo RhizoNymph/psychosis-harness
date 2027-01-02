@@ -1,5 +1,6 @@
 import tomllib
 import unittest
+from contextlib import chdir
 from pathlib import Path
 from unittest.mock import patch
 
@@ -158,3 +159,17 @@ class Evidence(unittest.TestCase):
             self.call("evidence verify out", 4)["errors"][0]["message"],
             "Frozen dependency changed",
         )
+
+    def test_linked_discovery_never_falls_back_to_ancestor(self):
+        Path("nested").mkdir()
+        with chdir("nested"):
+            root = Path("research")
+            root.symlink_to("../research")
+            self.call("evidence export bundle", 6)
+            self.assertFalse(Path("bundle").exists())
+            root.unlink()
+            root.mkdir()
+            (root / "project.toml").symlink_to("../../research/project.toml")
+            self.call("evidence export bundle", 6)
+            self.assertFalse(Path("bundle").exists())
+            self.call("status")

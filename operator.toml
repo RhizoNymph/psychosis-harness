@@ -215,7 +215,9 @@ format = """
 Version 1 is a private directory containing manifest.toml, manifest.sha256 and inert
 SHA-256 named blobs. heads maps IDs to snapshot pins. records maps pins to hashes
 of original TOML. Follow links from finding evidence through experiments, freezes,
-runs and replications. Artifact revisions belong to their owning artifacts record.
+runs and replications. The snapshot.results and snapshot.artifacts edges from experiment pins supply
+context as of export, separate from direct citations and original freeze pins.
+Artifact revisions belong to their owning artifacts record.
 The files table indexes registered material including later analyses, receipts,
 step result documents and sealed products. Repeated hashes share one file.
 Verification reconstructs the index from bundled records and checks plan digests,

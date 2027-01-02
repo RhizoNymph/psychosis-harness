@@ -66,8 +66,12 @@ def discover(value, reject_links=False):
     for p in (cwd, *cwd.parents):
         for root in [p, p / "research"]:
             m = root / "project.toml"
-            if reject_links and root.is_symlink():
-                continue
+            if reject_links:
+                require(
+                    not root.is_symlink() and not m.is_symlink(),
+                    "Linked notebook discovery candidate",
+                    "UNTRUSTED_PATH",
+                )
             if m.is_file() and not m.is_symlink():
                 try:
                     if tomllib.loads(m.read_text()).get("kind") == "project":
