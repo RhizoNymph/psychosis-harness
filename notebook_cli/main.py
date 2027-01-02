@@ -530,7 +530,10 @@ def main(service=False):
                 )
         else:
             result = env["result"]
-            print(result.get("usage") or dump(result).strip())
+            if env["command"] == "run diagnostics":
+                print(dump(result).strip())
+            else:
+                print(result.get("usage") or dump(result).strip())
         for w in env["warnings"]:
             print(w, file=sys.stderr)
     return status

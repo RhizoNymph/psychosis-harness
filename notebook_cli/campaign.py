@@ -283,6 +283,7 @@ def command(s, a, b):
                     "concurrency": 1,
                 },
                 "budget": dict(plan["budget"], reserved=s.preview["reservation"]),
+                "file_budgets": s.preview["file_budgets"],
                 "blockers": s.blockers,
             }
         require(

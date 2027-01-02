@@ -36,7 +36,7 @@ def load(name, expected):
     return spec
 
 
-CLI = load("CLI", "8550d6d87d56213451c8b27adf0da2dea758ddff6d98f223938c904d86c7cae0")
+CLI = load("CLI", "5771576743f148a316aa778ccc6316d6bd361729bd0b1c495d6a6c64a5d89f28")
 SPEC = load(
     "RESEARCH", "4c00126737d1f58b152fcfbbb80ceb2d676f52c541a854ddacc431eac1bfc7bb"
 )

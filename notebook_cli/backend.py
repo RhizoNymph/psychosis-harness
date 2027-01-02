@@ -14,7 +14,15 @@ import tomllib
 from pathlib import Path
 
 from .contract import digest, dump, fingerprint, generated, parse_doc, require
-from .execution import TYPES, exact, runner, verified_bytes, verified_input
+from .execution import (
+    TYPES,
+    exact,
+    file_budget,
+    file_limit_diagnostic,
+    runner,
+    verified_bytes,
+    verified_input,
+)
 from .storage import sync, write
 
 
@@ -153,7 +161,7 @@ class LaunchUnavailable(OSError):
 def start(work, tool, files, limits, cpu):
     # Landlock grants writes to precisely these pre-created inodes. File caps
     # partition the aggregate budget even for sparse files and concurrent opens.
-    cap = min(limits["scratch_bytes"], limits["output_bytes"] // len(files))
+    cap = file_budget(limits, len(files))["per_file_bytes"]
     require(cap > 0, "Insufficient output allowance", "LIMIT_UNSUPPORTED")
     with runner().open("rb") as f:
         require(
@@ -348,6 +356,7 @@ def execute(s, j, control, progress):
                 timer.cancel()
                 timer.join()
                 os.close(fd)
+            stats = file_limit_diagnostic(stats, remaining, len(files))
             progress.append(stats)
             control("collecting")
             require(

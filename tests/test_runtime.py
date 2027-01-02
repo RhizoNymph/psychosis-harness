@@ -1,5 +1,6 @@
 import csv
 import shutil
+import signal
 import subprocess
 import tomllib
 import unittest
@@ -12,6 +13,49 @@ from notebook_cli.contract import Error, digest
 
 
 class ProductTests(unittest.TestCase):
+    def test_step_file_budgets(self):
+        from unittest.mock import Mock
+
+        from notebook_cli.execution import file_budget, file_budgets
+
+        store = Mock()
+        store.resolve.side_effect = [
+            {"adapter": {"outputs": [{}]}},
+            {"adapter": {"outputs": [{}, {}]}},
+        ]
+        limits = {"scratch_bytes": 40, "output_bytes": 101}
+        steps = [
+            {"name": "first", "tool_ref": "TOOL-first@1"},
+            {"name": "second", "tool_ref": "TOOL-second@1"},
+        ]
+        first, second = file_budgets(store, steps, limits)
+        self.assertEqual(first["per_file_bytes"], 40)
+        self.assertFalse(first["upper_bound"])
+        self.assertEqual(second["output_files"], 3)
+        self.assertEqual(second["per_file_bytes"], 33)
+        self.assertTrue(second["upper_bound"])
+        self.assertEqual(
+            file_budget(dict(limits, output_bytes=2), 3)["per_file_bytes"], 0
+        )
+
+    def test_historical_signal_is_read_only(self):
+        from unittest.mock import Mock
+
+        from notebook_cli.queries import query
+
+        store = Mock(cmd="run diagnostics", f={})
+        old = {"step": "write", "exit_code": -signal.SIGXFSZ}
+        job = {"status": "failed", "diagnostics": [old]}
+        store.resolve.side_effect = [{"job_id": "JOB-000001"}, job]
+        info = query(store, {"run": "RUN-000001"}, {})
+        (row,) = info["diagnostics"]
+        self.assertEqual(row["signal"], "SIGXFSZ")
+        self.assertIn("File size", row["message"])
+        self.assertNotIn("file_budget", row)
+        self.assertEqual(
+            job["diagnostics"], [{"step": "write", "exit_code": -signal.SIGXFSZ}]
+        )
+
     def test_csv_shape(self):
         spec = {"media_type": "text/csv", "columns": ["value"]}
         for data in (
@@ -153,7 +197,7 @@ class Runtime(unittest.TestCase):
             "id"
         ]
         cmd = f"experiment freeze {self.exp} --expect-revision 1"
-        self.call(cmd + " --dry-run")
+        self.design = self.call(cmd + " --dry-run")["result"]
         self.call(cmd)
         self.cmd = f"run enqueue {self.exp} --tool {self.tool}"
 
@@ -264,6 +308,17 @@ class Runtime(unittest.TestCase):
         prior = snapshot()
         p = self.call(self.cmd + " --dry-run")["result"]
         self.assertFalse(p["runnable"])
+        (design,) = self.design["file_budgets"]
+        self.assertTrue(design["upper_bound"])
+        self.assertEqual(design["basis"], "design")
+        self.assertEqual(design["per_file_bytes"], 32768)
+        override = self.call(
+            self.cmd + " --input - --dry-run", stdin="[limits]\noutput_bytes = 4097"
+        )["result"]
+        self.assertEqual(override["file_budgets"][0]["per_file_bytes"], 2048)
+        self.assertNotIn("file_budgets", p["manifest"])
+        self.assertNotIn("file_budgets", p["scope"])
+        self.assertEqual(p["file_budgets"][0]["per_file_bytes"], 32768)
         self.assertEqual(p, self.call(self.cmd + " --dry-run")["result"])
         self.call(self.cmd + " --dry-run --scope-only")
         self.assertEqual(prior, snapshot())
@@ -344,6 +399,21 @@ class Runtime(unittest.TestCase):
         self.assertTrue(self.call(cmd + " --approval " + apr)["replayed"])
         cmp = result["campaign_id"]
         return cmp
+
+    def test_campaign_file_budget(self):
+        self.setup_design("paired")
+        result = self.call("campaign plan --input -", stdin=dump(self.spec))["result"]
+        plan = self.call("campaign plan --input - --body-only", stdin=dump(self.spec))
+        self.assertEqual(plan, result["plan"])
+        self.assertNotIn("file_budgets", plan)
+        preview = self.call(
+            "campaign submit --input - --request-id preview --dry-run --expect-digest "
+            + plan["plan_digest"],
+            stdin=dump(plan),
+        )["result"]
+        self.assertEqual(result["file_budgets"], preview["file_budgets"])
+        self.assertEqual(preview["file_budgets"][0]["per_file_bytes"], 32768)
+        self.assertEqual(preview["file_budgets"][0]["remaining_output_bytes"], 65536)
 
     def test_campaign(self):
         cmp = self.submit_campaign()
@@ -429,6 +499,8 @@ class Runtime(unittest.TestCase):
             "id"
         ]
         cmd = "finding reproduce " + finding + "@1"
+        preview = self.call(cmd + " --dry-run")["result"]
+        self.assertEqual(preview["file_budgets"][0]["output_files"], 2)
         apr = self.approve(cmd, finding)
         rep = self.call(cmd + " --approval " + apr)["result"]["replication_id"]
         self.call("researchd --root research --once")
@@ -568,6 +640,16 @@ class Runtime(unittest.TestCase):
         self.assertNotIn("private-diagnostic", dump(info))
 
     def test_excess_output(self):
+        self.check_file_limit(32768)
+
+    def test_scratch_limited_output(self):
+        path = Path("fixtures/summary-tool.toml")
+        path.write_text(
+            path.read_text().replace("scratch_bytes = 65536", "scratch_bytes = 4096")
+        )
+        self.check_file_limit(4096)
+
+    def check_file_limit(self, cap):
         self.setup_design(
             variant=lambda code: code.replace(
                 "if(!f)return 6;",
@@ -575,9 +657,39 @@ class Runtime(unittest.TestCase):
     for(int i=0;i<100000;i++)fputc('A',f);""",
             )
         )
-        self.execute()
+        (row,) = self.call(self.cmd + " --dry-run")["result"]["file_budgets"]
+        self.assertEqual(row.pop("step"), "summarize")
+        self.assertFalse(row.pop("upper_bound"))
+        self.assertEqual(row.pop("basis"), "effective")
+        self.assertEqual(row["output_files"], 2)
+        self.assertEqual(row["per_file_bytes"], cap)
+        self.assertEqual(row["output_share_bytes"], 32768)
+        job = self.execute()
         self.call("researchd --root research --once", 8)
         self.assertEqual(self.call("run outputs RUN-000001")["items"], [])
+        info = self.call("run diagnostics RUN-000001 --step summarize")["result"]
+        saved = self.call("job show " + job["job_id"])["result"]["record"]
+        self.assertEqual(saved["diagnostics"], info["diagnostics"])
+        self.assertEqual(info["failure"], "JOB_FAILED")
+        (diagnostic,) = info["diagnostics"]
+        self.assertEqual(diagnostic["exit_code"], -signal.SIGXFSZ)
+        self.assertEqual(diagnostic["signal"], "SIGXFSZ")
+        self.assertIn(str(cap), diagnostic["message"])
+        self.assertEqual(diagnostic["file_budget"], row)
+        self.call("validate --strict --artifacts")
+
+    def test_normal_exit_is_not_signal(self):
+        self.setup_design(
+            variant=lambda src: src.replace(
+                "int main(void) {", "int main(void) {return 25;"
+            )
+        )
+        self.execute()
+        self.call("researchd --root research --once", 8)
+        (row,) = self.call("run diagnostics RUN-000001")["result"]["diagnostics"]
+        self.assertEqual(row["exit_code"], 25)
+        self.assertNotIn("signal", row)
+        self.assertNotIn("file_budget", row)
 
     def test_running_cancel(self):
         from unittest.mock import patch

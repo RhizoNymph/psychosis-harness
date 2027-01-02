@@ -329,6 +329,8 @@ def query(s, a, env):
         run = s.resolve(a["run"], "run")
         if c == "run outputs":
             return run.get("outputs", [])
+        from .execution import file_limit_diagnostic
+
         job = s.resolve(run["job_id"])
         diagnostics = job.get("diagnostics", [])
         if "step" in f:
@@ -344,7 +346,7 @@ def query(s, a, env):
             events=job.get("events", []),
             truncated=job.get("truncated", False),
             usage=job.get("usage", {}),
-            diagnostics=diagnostics,
+            diagnostics=[file_limit_diagnostic(row) for row in diagnostics],
             **({"failure": job["failure"]} if job.get("failure") else {}),
         )
     if c == "reindex":
