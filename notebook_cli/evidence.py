@@ -427,6 +427,79 @@ class Trace:
             "Publication mismatch",
         )
 
+    def external(self, ref, r):
+        """External reports have no worker receipt or native execution plan."""
+        m = r["manifest"]
+        check(
+            "job_id" not in r
+            and "receipt" not in r
+            and r["execution_status"] == "succeeded"
+            and m.get("finding") == r["finding"]
+            and re.fullmatch(r"FND-[0-9]{6,}@[1-9][0-9]*", r["finding"])
+        )
+        if "version" not in m:
+            # jobs.record binds this exact projection of the pinned finding.
+            f = self.doc(r["finding"])
+            check(fingerprint(m) == r["plan_digest"], "Plan digest mismatch")
+            expected = {
+                "finding": r["finding"],
+                "recipe": f["reproduction"],
+                "claim": f["claim"],
+                "evidence": f.get("evidence", []),
+            }
+            check(
+                fingerprint(expected) == r["plan_digest"],
+                "External report does not match pinned finding",
+            )
+            reason = "external"
+        else:
+            # Imported v1 reports use a distinct plan format. The original
+            # digest scheme is unknown. Validate all available input anchors
+            # and keep the report explicitly outside verified coverage.
+            check(
+                type(m["version"]) is int
+                and m["version"] == 1
+                and set(m)
+                == {
+                    "version",
+                    "finding",
+                    "method",
+                    "environment",
+                    "limits",
+                    "inputs",
+                    "document_sha256",
+                    "experiment_sha256",
+                }
+                and all(
+                    isinstance(m[k], str) and m[k].strip()
+                    for k in ("method", "environment", "limits")
+                )
+                and all(
+                    isinstance(h, str) and re.fullmatch("[0-9a-f]{64}", h)
+                    for h in (
+                        r["plan_digest"],
+                        m["document_sha256"],
+                        m["experiment_sha256"],
+                    )
+                )
+                and isinstance(m["inputs"], list)
+                and m["inputs"],
+                "Malformed legacy external report",
+            )
+            for item in m["inputs"]:
+                check(
+                    isinstance(item, dict)
+                    and set(item) == {"ref", "sha256"}
+                    and isinstance(item["ref"], str)
+                    and re.fullmatch(r"AST-[0-9]{6,}@[1-9][0-9]*", item["ref"])
+                    and isinstance(item["sha256"], str)
+                    and re.fullmatch("[0-9a-f]{64}", item["sha256"]),
+                    "Malformed external input",
+                )
+                self.follow(ref, "inputs", item["ref"], item["sha256"])
+            reason = "unverified_legacy_external_plan"
+        self.gaps.append({"ref": ref, "reason": reason})
+
     def visit(self, ref):
         r = self.docs[ref]
         kind = r["kind"]
@@ -447,6 +520,9 @@ class Trace:
                 self.follow(ref, "snapshot." + field, r["id"] + "." + field)
             if r["id"] + ".freeze" in self.heads:
                 self.follow(ref, "freeze", r["id"] + ".freeze")
+        if kind == "replication" and r.get("origin") == "external":
+            self.external(ref, r)
+            return
         if "manifest" in r and kind in ("freeze", "run", "replication"):
             m = r["manifest"]
             check(fingerprint(m) == r["plan_digest"], "Plan digest mismatch")
