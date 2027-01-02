@@ -786,6 +786,16 @@ result = ["from","relation","to","source_field"]
 rule = "List incoming edges with originating fields, including attempt and evidence references."
 
 [[command]]
+path = "research restart"
+mode = "read"
+args = []
+options = []
+body = "none"
+page = false
+result = ["snapshot","view","curated","directions","active_experiments","pending_reviews","unresolved","recent_log","next_steps","jobs","campaigns","drill_down[]"]
+rule = "Resume from one committed snapshot. Compare curated STATE with current work, pending proposals, drafts, explicit logs and execution coverage. Up to three recent examples per group with revision pins. Use show ID@REV and list KIND at the returned snapshot for details."
+
+[[command]]
 path = "research evidence export"
 mode = "read"
 args = ["bundle:text"]

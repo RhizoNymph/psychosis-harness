@@ -11,6 +11,24 @@ tests = [".venv/bin/python -m unittest discover -s tests -v", ".venv/bin/python 
 offline = "With dependencies installed, the demo runs entirely offline in a temporary directory. It injects a clock and a temporary operator configuration in the test process. It deletes the scratch notebook on exit. No model, server or Git repository is needed."
 contracts = ["notebook_cli/CLI-SPEC.toml", "notebook_cli/RESEARCH-SPEC.toml", "notebook_cli/EXECUTION-HANDOFF.toml"]
 
+[restart]
+command = "research restart --format toml"
+notes = """
+The view uses the latest committed snapshot by default. Pass --as-of TXN-ID
+for a historical view. It never polls a worker, adopts changes, or updates STATE.
+curated.saved is the STATE commit. transactions_since includes that commit if
+the recorded baseline precedes it. The save itself does not make STATE stale.
+A missing or unknown baseline, subsequent transactions, or changed revision pins
+in STATE's direction, experiment and finding lists flag the brief for inspection.
+Count and omitted describe each sample. At most three rows per group are shown,
+most recently changed first for records, commit order newest first for authored
+logs, and stored order for curated lists. Text excerpts end in … when shortened.
+Use research show ID@REV --as-of TXN-ID for the full record, including LOG pins
+whose owning week can change during reflow. Use research list KIND --as-of TXN-ID
+for all records with pagination. Jobs include previous attempts. Campaign totals
+sum the per-campaign coverage fields, so units are not deduplicated across studies.
+"""
+
 [authoring]
 start = [
  "research init --root ./research --name Study --timezone America/Los_Angeles",

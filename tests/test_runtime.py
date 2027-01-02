@@ -357,6 +357,16 @@ class Runtime(unittest.TestCase):
         )
         show = self.call("campaign show " + cmp)["result"]
         self.assertEqual(show["coverage"]["complete_pairs"], 2)
+        restart = self.call("restart")["result"]
+        row = restart["campaigns"]["items"][0]
+        self.assertEqual(row["coverage"], show["coverage"])
+        self.assertEqual(row["status"], "completed")
+        self.assertEqual(row["outcome"], "pending")
+        self.assertEqual(restart["jobs"]["by_status"]["succeeded"], 4)
+        self.assertEqual(restart["pending_reviews"]["count"], 0)
+        self.assertEqual(restart["recent_log"]["count"], 0)
+        self.call(f"campaign members {row['ref']} --as-of {restart['snapshot']}")
+        self.call(f"show {row['results']} --as-of {restart['snapshot']}")
         self.call("evidence export bundle")
         self.assertTrue(self.call("evidence verify bundle")["result"]["verified"])
         self.assertEqual(len(self.call("campaign members " + cmp)["items"]), 4)
@@ -505,6 +515,9 @@ class Runtime(unittest.TestCase):
             self.call("researchd --root research --once", 8)
         show = self.call("campaign show " + cmp)["result"]
         self.assertEqual(show["coverage"]["complete_pairs"], 1)
+        restart = self.call("restart")["result"]
+        self.assertEqual(restart["campaigns"]["totals"]["interrupted"], 1)
+        self.assertEqual(restart["jobs"]["by_status"]["interrupted"], 1)
         job = show["record"]["cells"][-1]["attempts"][0]
         cmd = "job retry " + job + " --reason transient"
         self.call(cmd)
@@ -658,4 +671,10 @@ class Runtime(unittest.TestCase):
         )
         job = self.call("job show JOB-000001")["result"]["record"]
         self.assertEqual(job["status"], "unknown")
+        restart = self.call("restart")["result"]
+        self.assertEqual(restart["jobs"]["by_status"]["unknown"], 1)
+        self.assertEqual(
+            restart["jobs"]["recent_refs"]["unknown"], [f"JOB-000001@{job['revision']}"]
+        )
+        self.call(f"job events JOB-000001 --as-of {restart['snapshot']}")
         self.assertEqual(self.call("run outputs RUN-000001")["items"], [])
