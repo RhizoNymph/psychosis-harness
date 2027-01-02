@@ -4,6 +4,7 @@ import ctypes
 import os
 import platform
 import re
+import signal
 import struct
 
 from . import storage
@@ -400,7 +401,60 @@ def blockers(s, graph):
     return reasons
 
 
+def file_budget(limits, output_files):
+    """RLIMIT_FSIZE applies to every writable file, including scratch/data."""
+    scratch = limits["scratch_bytes"]
+    remaining = limits["output_bytes"]
+    share = remaining // output_files
+    return {
+        "output_files": output_files,
+        "remaining_output_bytes": remaining,
+        "output_share_bytes": share,
+        "scratch_bytes": scratch,
+        "per_file_bytes": min(scratch, share),
+    }
+
+
+def file_budgets(s, steps, limits, *, design=False):
+    rows = []
+    for i, step in enumerate(steps):
+        # Step outputs also name observations. Only products plus result.toml
+        # are staged as files. Prior steps' actual sizes are unknown at preview.
+        adapter = s.resolve(step["tool_ref"], "tool")["adapter"]
+        budget = file_budget(limits, 1 + len(adapter["outputs"]))
+        rows.append(
+            dict(
+                step=step["name"],
+                basis="design" if design else "effective",
+                upper_bound=design or i > 0,
+                **budget,
+            )
+        )
+    return rows
+
+
+def file_limit_diagnostic(row, limits=None, output_files=None):
+    """Decode historical signals too, without inferring unrecorded limits."""
+    if row.get("exit_code") != -signal.SIGXFSZ or "signal" in row:
+        return row
+    result = dict(row, signal="SIGXFSZ", message="File size limit exceeded (SIGXFSZ).")
+    if limits is not None:
+        budget = file_budget(limits, output_files)
+        result["file_budget"] = budget
+        result["message"] += (
+            f" The per-file cap was {budget['per_file_bytes']} bytes for each output, "
+            "result.toml and scratch/data."
+        )
+    return result
+
+
 def scope(s, target, manifest, binding, description, member_digests=None):
+    # Campaign expansion previews one representative member first. Its
+    # aggregate scope has a different budget, which is never a launch limit.
+    if not member_digests and (s.f.get("dry-run") or s.cmd == "campaign plan"):
+        s.preview["file_budgets"] = file_budgets(
+            s, manifest["steps"], manifest["limits"]
+        )
     pd = fingerprint(manifest)
     obj = {
         "target": target["id"],

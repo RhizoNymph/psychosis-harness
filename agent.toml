@@ -36,6 +36,7 @@ roles = [
 version = "0.2.0"
 steps = [
  "Read tool capabilities and tool inspect. Report missing controls and pins.",
+ "Inspect result.file_budgets in experiment freeze --dry-run for design ceilings and in execution previews for effective per_file_bytes. Later steps have upper bounds. A SIGXFSZ in run diagnostics indicates a file size limit.",
  "Preview enqueue, replay, finding reproduce or campaign submit with --dry-run. Export --scope-only with --dry-run for separate review.",
  "Use the approved digest, grant and stable request ID. Save the returned job, run or replication and campaign references.",
  "Inspect job events, run diagnostics and run outputs. Treat interrupted and unknown attempts as unresolved. Never auto-retry ambiguous execution.",

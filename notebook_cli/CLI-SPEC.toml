@@ -295,6 +295,11 @@ For an executable plan, return both digests and a complete scope table matching
 [payload].scope even when approval is missing. Inputs and tools are pinned refs.
 Steps are ordered tables. Outputs are declared names, limits a table. Omit the
 digests and scope only if no executable plan can be resolved, and explain why.
+For external v2 freeze and execution previews, file_budgets lists each step's
+per_file_bytes, scratch_bytes, remaining_output_bytes, output_files (including
+result.toml) and output_share_bytes. The basis is design at freeze and effective
+at execution preview. Design and later-step rows have upper_bound=true. Campaign
+rows describe one member. These advisory rows are outside plans and scopes.
 For findings return the pinned claim, recipe readiness, criteria table, expected
 checks in recipe order, and the next command or action. Manual and incomplete
 recipes use empty arrays and tables where appropriate, runnable=false and blockers.
@@ -1872,7 +1877,7 @@ path = "research campaign plan"
 mode = "live"
 args = []
 options = ["input!","body-only"]
-result = ["plan","plan_digest","coverage","budget","blockers[]"]
+result = ["plan","plan_digest","coverage","budget","blockers[]","file_budgets[]"]
 rule = "Expand the finite design without allocating IDs or running code. Export the resolved plan for review. Include exact pinned dependencies and ordered member digests."
 body = "campaign"
 page = false

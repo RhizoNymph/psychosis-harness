@@ -454,7 +454,7 @@ def freeze(s, r):
         "seed_plan": p.get("seed_plan", "Deterministic seeds"),
     }
     if "execution" in p:
-        from .execution import bindings, blockers
+        from .execution import bindings, blockers, file_budgets
 
         if r["mode"] == "confirmatory":
             require(
@@ -472,6 +472,10 @@ def freeze(s, r):
             )
         graph = bindings(s, p["execution"], p["resource_limits"])
         m.update(graph=graph, version=2)
+        if s.f.get("dry-run"):
+            s.preview["file_budgets"] = file_budgets(
+                s, p["execution"]["steps"], graph["limits"], design=True
+            )
         s.preview.update(
             graph=graph,
             design_digest=fingerprint(m),

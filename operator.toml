@@ -193,7 +193,31 @@ requires = "Linux x86-64, Landlock ABI 3+, seccomp, close_range, pidfd, accessib
 code = "One static ET_EXEC ELF per step. No interpreter, dynamic libraries, shell expansion, new processes, threads or network. Use only public inputs."
 files = "Read staged request.toml and inputs. Write only precreated outputs including result.toml and scratch/data. File size is capped at the smaller of scratch_bytes and remaining output_bytes divided by output file count."
 limits = "Address space and integer CPU seconds use rlimits. Wall time uses a pidfd watchdog. CPU charges across steps are conservative. This is not a host-wide CPU, disk, or resident memory quota."
-diagnostics = "Stream counts and truncation markers only. Tail requests receive at most a redaction marker. Do not supply secrets in descriptors, requests or artifacts. Public outputs remain readable."
+file_budgets = """
+For external execution, inspect result.file_budgets in the TOML preview.
+Use experiment freeze --dry-run to see design ceilings before freezing.
+Enqueue settings and operator policy can reduce them. Check run enqueue,
+run replay, finding reproduce or campaign submit with --dry-run for effective
+limits. Campaign plan reports one member's limits, shared by all cells.
+--scope-only and campaign plan --body-only omit this advisory information.
+
+Each step divides remaining_output_bytes by output_files, rounding down.
+Count result.toml and every declared product. Observations and scratch/data
+do not enter the divisor. The smaller of output_share_bytes and scratch_bytes
+sets per_file_bytes for each output and scratch/data. One CSV with 64 MiB of
+output and 4 MiB of scratch gets a 32 MiB share and a 4 MiB cap. A zero cap
+cannot launch. A separate 1 MiB validation ceiling applies to result.toml.
+When upper_bound is true, recheck the effective limits before launch. Later
+steps share the remaining output allowance after prior products and result
+documents, so their exact limits depend on earlier writes.
+
+After JOB_FAILED, inspect research run diagnostics RUN-ID --format toml or
+research job show JOB-ID --format toml. A SIGXFSZ termination records the
+step's actual file_budget, signal and message. Any writable file could have
+triggered the signal. For earlier jobs with a saved negative signal exit,
+run diagnostics identifies SIGXFSZ without reconstructing missing limits.
+"""
+diagnostics = "Streams retain only byte counts and truncation markers. Tail requests receive at most a redaction marker. Do not supply secrets in descriptors, requests or artifacts. Public outputs remain readable."
 reproducibility = "The profile permits system entropy for libc. A seed records intent and cannot guarantee deterministic code. No technical blinding or sealed seed store."
 [capabilities.other_hosts]
 available = "Offline inspection and planning where the baseline Linux CLI runs. Missing controls or trust block external dispatch. No weaker fallback."
