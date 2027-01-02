@@ -796,6 +796,26 @@ result = ["snapshot","view","curated","directions","active_experiments","pending
 rule = "Resume from one committed snapshot. Compare curated STATE with current work, pending proposals, drafts, explicit logs and execution coverage. Up to three recent examples per group with revision pins. Use show ID@REV and list KIND at the returned snapshot for details."
 
 [[command]]
+path = "research evidence export"
+mode = "read"
+args = ["bundle:text"]
+options = []
+body = "none"
+page = false
+result = ["snapshot","manifest_sha256","complete","gaps[]"]
+rule = "Write a new evidence directory outside the notebook from pinned history and available registered files. Check complete before relying on coverage."
+
+[[command]]
+path = "research evidence verify"
+mode = "local"
+args = ["bundle:text"]
+options = ["expect-digest"]
+body = "none"
+page = false
+result = ["snapshot","manifest_sha256","complete","gaps[]","verified","integrity"]
+rule = "Offline integrity and provenance check. Supply an independently retained manifest digest. Intact partial bundles return verified=false."
+
+[[command]]
 path = "research brief"
 mode = "read"
 args = []

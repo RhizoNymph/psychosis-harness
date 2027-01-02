@@ -59,13 +59,19 @@ DIRECTORIES = [
 ] + ["prior-art/" + k for k in CATEGORIES]
 
 
-def discover(value):
+def discover(value, reject_links=False):
     if value:
         return Path(value).resolve()
     cwd = Path.cwd()
     for p in (cwd, *cwd.parents):
         for root in [p, p / "research"]:
             m = root / "project.toml"
+            if reject_links:
+                require(
+                    not root.is_symlink() and not m.is_symlink(),
+                    "Linked notebook discovery candidate",
+                    "UNTRUSTED_PATH",
+                )
             if m.is_file() and not m.is_symlink():
                 try:
                     if tomllib.loads(m.read_text()).get("kind") == "project":
@@ -442,7 +448,7 @@ class Store:
         self.project = self.records["PROJECT"]
         self.uuid = self.project["project_uuid"]
         self.actor = f.get("actor", self.project.get("default_actor", self.actor))
-        self.policy = local_policy(root, self.uuid)
+        self.policy = {} if cmd == "evidence export" else local_policy(root, self.uuid)
         self.zone = ZoneInfo(self.project["timezone"])
         self.today = (
             (self.transactions[snapshot]["committed_at"] if snapshot else now)

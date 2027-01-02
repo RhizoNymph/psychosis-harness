@@ -315,6 +315,10 @@ def replication_rows(s, r, pinned):
 def query(s, a, env):
     c = s.cmd
     f = s.f
+    if c == "evidence export":
+        from .evidence import export
+
+        return export(s, a["bundle"])
     if c in ("validate", "scan", "doctor", "synthesis check"):
         return inspect(s, a)
     if c == "tool capabilities":

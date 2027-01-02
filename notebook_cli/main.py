@@ -78,6 +78,10 @@ def page(env, items, a, f, snapshot):
 
 
 def local(cmd, a, f):
+    if cmd == "evidence verify":
+        from .evidence import verify
+
+        return verify(a["bundle"], f.get("expect-digest"))
     if cmd == "help":
         return help_for(a["path"])
     if cmd == "version":
@@ -372,7 +376,11 @@ def run(c, a, f, env):
         else:
             env.update(result=result)
         return
-    root = discover(f.get("root"))
+    if cmd == "evidence export" and "root" in f:
+        from .evidence import checked
+
+        checked(f["root"])
+    root = discover(f.get("root"), reject_links=cmd == "evidence export")
     if cmd == "researchd":
         from .worker import service
 

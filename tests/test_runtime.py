@@ -172,6 +172,89 @@ class Runtime(unittest.TestCase):
             "result"
         ]
 
+    def test_evidence_snapshot_context(self):
+        self.setup_design()
+        job = self.execute()
+        self.call("researchd --root research --once")
+
+        def record(ref):
+            return self.call("show " + ref)["result"]["record"]
+
+        def pin(ref):
+            return ref + "@" + str(record(ref)["revision"])
+
+        run = pin(job["run_id"])
+        product = record(run)["output_artifacts"][0]
+        draft = self.call(
+            "results draft " + self.exp + " --input - --body-only",
+            stdin=dump({"runs": [run]}),
+        )
+        draft.update(outcome="supported", interpretation="Summary")
+        self.call(
+            "results record " + self.exp + " --input - --expect-revision 1",
+            stdin=dump(draft),
+        )
+
+        def register(name):
+            Path(name).write_text("raise RuntimeError('never execute')")
+            rev = record(self.exp + ".artifacts")["revision"]
+            artifact = self.call(
+                f"artifact register {self.exp} --expect-revision {rev} --input -",
+                stdin=dump(
+                    {
+                        "path": name,
+                        "role": "report",
+                        "access": "local",
+                        "description": "Analysis",
+                    }
+                ),
+            )["result"]
+            return artifact["id"] + "@" + str(artifact["revision"])
+
+        analysis = register("analysis.py")
+        body = self.call("template finding --body-only")
+        body["evidence"] = [
+            {
+                "key": "context",
+                "relation": "qualifies",
+                "experiment": pin(self.exp),
+                "observation": "sample",
+                "locator": "all",
+            }
+        ]
+        snapshot = self.call("finding create --input -", stdin=dump(body))[
+            "transaction"
+        ]
+        late = register("late.py")
+        self.call("evidence export bundle --as-of " + snapshot)
+        self.assertTrue(self.call("evidence verify bundle")["result"]["verified"])
+        index = tomllib.loads(Path("bundle/manifest.toml").read_text())
+        heads = index["heads"]
+        reached = {heads["FND-000001"]}
+        while True:
+            targets = {
+                edge["target"] for edge in index["links"] if edge["source"] in reached
+            }
+            if targets <= reached:
+                break
+            reached.update(targets)
+        self.assertTrue(
+            {
+                heads[self.exp + ".results"],
+                heads[self.exp + ".artifacts"],
+                run,
+                run + "/receipt",
+                product,
+                analysis,
+            }
+            <= reached
+        )
+        self.assertIn(
+            {"source": heads[self.exp + ".results"], "relation": "runs", "target": run},
+            index["links"],
+        )
+        self.assertNotIn(late, {x["ref"] for x in index["files"]})
+
     def test_summary(self):
         self.setup_design()
 
@@ -201,6 +284,21 @@ class Runtime(unittest.TestCase):
             "results record " + self.exp + " --input - --expect-revision 1",
             stdin=dump(draft),
         )
+        bundle = self.call("evidence export sealed")["result"]
+        self.assertTrue(bundle["complete"], bundle)
+        self.assertTrue(self.call("evidence verify sealed")["result"]["verified"])
+        index = tomllib.loads(Path("sealed/manifest.toml").read_text())
+        self.assertTrue(
+            {"receipt", "result", "output"} <= {x["role"] for x in index["files"]}
+        )
+        for row in index["files"]:
+            if row["role"] in {"receipt", "result", "output"}:
+                blob = Path("sealed") / row["sha256"]
+                data = blob.read_bytes()
+                blob.write_bytes(b"tampered")
+                self.call("evidence verify sealed", 4)
+                blob.write_bytes(data)
+
         self.call("validate --strict --artifacts")
         self.call("reindex")
         self.call(
@@ -269,6 +367,8 @@ class Runtime(unittest.TestCase):
         self.assertEqual(restart["recent_log"]["count"], 0)
         self.call(f"campaign members {row['ref']} --as-of {restart['snapshot']}")
         self.call(f"show {row['results']} --as-of {restart['snapshot']}")
+        self.call("evidence export bundle")
+        self.assertTrue(self.call("evidence verify bundle")["result"]["verified"])
         self.assertEqual(len(self.call("campaign members " + cmp)["items"]), 4)
         self.assertEqual(len(self.call("run list --campaign " + cmp)["items"]), 4)
         self.call(
@@ -334,6 +434,8 @@ class Runtime(unittest.TestCase):
         self.call("researchd --root research --once")
         r = self.call("show " + rep)["result"]["record"]
         self.assertEqual((r["verdict"], r["execution_status"]), (verdict, "succeeded"))
+        self.call("evidence export bundle")
+        self.assertTrue(self.call("evidence verify bundle")["result"]["verified"])
         self.assertEqual(self.call("run list")["items"], [])
 
     def test_wrong_units(self):

@@ -226,7 +226,7 @@ if __name__ == "__main__":
             "Launch intent interruption, interrupted sealed publication, transaction recovery and duplicate requests. Some crash points untested.",
             "External agreement, disagreement, explicit missingness, ambiguous measurement rejection and legacy process failure. Null matrix incomplete.",
             "Restart coverage, four members, partial pairs, retry limit, duplicate submission, pause, resume and cancellation.",
-            "Reviewed pinned draft, stale edit, replay, original output and freeze byte checks.",
+            "Reviewed pinned draft, stale edit, replay, original output and freeze byte checks. Offline bundle verification for campaigns, replications and sealed products.",
             "Existing migration and historical reads. Combined legacy fixture not verified.",
             "Baseline occurrence deduplication and redacted diagnostics. Disclosure audit incomplete.",
             "Disposable installed launchers, parsed responses, output hash, strict validation, reindex and provenance.",

@@ -36,9 +36,9 @@ def load(name, expected):
     return spec
 
 
-CLI = load("CLI", "19047f14186413b13c96c66fc34649c3276797c20a99e340e0a88a0749cbd5f6")
+CLI = load("CLI", "8550d6d87d56213451c8b27adf0da2dea758ddff6d98f223938c904d86c7cae0")
 SPEC = load(
-    "RESEARCH", "90065cb57e9b5f566f3c5e93404576bf2c4455e5fc0da56abb8f6e72238225ef"
+    "RESEARCH", "4c00126737d1f58b152fcfbbb80ceb2d676f52c541a854ddacc431eac1bfc7bb"
 )
 VERSION = CLI["contract"]["version"]
 assert VERSION == SPEC["handoff"]["version"]
