@@ -1,9 +1,9 @@
-baseline_tests = ["test_execution.Execution.test_clone", "test_execution.Execution.test_disagreement", "test_execution.Execution.test_external", "test_execution.Execution.test_failure", "test_execution.Execution.test_nonzero_and_replay", "test_execution.Execution.test_review", "test_execution.Execution.test_revocation", "test_execution.Execution.test_scheduled_claim", "test_execution.Execution.test_window_means", "test_notebook.Notebook.test_adoption", "test_notebook.Notebook.test_artifact", "test_notebook.Notebook.test_automation", "test_notebook.Notebook.test_calendar", "test_notebook.Notebook.test_concurrency", "test_notebook.Notebook.test_crash", "test_notebook.Notebook.test_disagreement", "test_notebook.Notebook.test_dst", "test_notebook.Notebook.test_invalid", "test_notebook.Notebook.test_migration", "test_notebook.Notebook.test_roundtrip", "test_notebook.SnapshotTests.test_editable_keys_match_schema", "test_notebook.SnapshotTests.test_generated_values", "test_notebook.SnapshotTests.test_large_parser_entries_are_bounded", "test_notebook.SnapshotTests.test_parse_reuse_and_isolation", "test_notebook.SnapshotTests.test_recheck_symlink_on_cached_path", "test_notebook.SnapshotTests.test_spec_cache"]
-execution_tests = ["test_runtime.ProductTests.test_csv_shape", "test_runtime.ProductTests.test_historical_signal_is_read_only", "test_runtime.ProductTests.test_step_file_budgets", "test_runtime.Runtime.test_ambiguous_measurement", "test_runtime.Runtime.test_blockers", "test_runtime.Runtime.test_campaign", "test_runtime.Runtime.test_campaign_cancel", "test_runtime.Runtime.test_campaign_file_budget", "test_runtime.Runtime.test_claim", "test_runtime.Runtime.test_count", "test_runtime.Runtime.test_cpu_limit", "test_runtime.Runtime.test_drift", "test_runtime.Runtime.test_excess_output", "test_runtime.Runtime.test_interrupted_pair", "test_runtime.Runtime.test_lost_launch", "test_runtime.Runtime.test_matched_claim", "test_runtime.Runtime.test_memory_limit", "test_runtime.Runtime.test_missing_claim", "test_runtime.Runtime.test_normal_exit_is_not_signal", "test_runtime.Runtime.test_reconciliation", "test_runtime.Runtime.test_restricted_io", "test_runtime.Runtime.test_running_cancel", "test_runtime.Runtime.test_same_size_input_drift", "test_runtime.Runtime.test_scratch_limited_output", "test_runtime.Runtime.test_summary", "test_runtime.Runtime.test_unavailable_backend", "test_runtime.Runtime.test_wall_limit", "test_runtime.Runtime.test_wrong_units"]
+baseline_tests = ["test_evidence.Evidence.test_excluded", "test_evidence.Evidence.test_history_and_trust_free_verification", "test_evidence.Evidence.test_linked_discovery_never_falls_back_to_ancestor", "test_evidence.Evidence.test_partial", "test_evidence.Evidence.test_rehashed_protocol_breaks_freeze", "test_evidence.Evidence.test_tamper", "test_evidence.Evidence.test_unsafe", "test_execution.Execution.test_clone", "test_execution.Execution.test_disagreement", "test_execution.Execution.test_external", "test_execution.Execution.test_failure", "test_execution.Execution.test_nonzero_and_replay", "test_execution.Execution.test_review", "test_execution.Execution.test_revocation", "test_execution.Execution.test_scheduled_claim", "test_execution.Execution.test_window_means", "test_notebook.Notebook.test_adoption", "test_notebook.Notebook.test_artifact", "test_notebook.Notebook.test_automation", "test_notebook.Notebook.test_calendar", "test_notebook.Notebook.test_concurrency", "test_notebook.Notebook.test_crash", "test_notebook.Notebook.test_disagreement", "test_notebook.Notebook.test_dst", "test_notebook.Notebook.test_invalid", "test_notebook.Notebook.test_migration", "test_notebook.Notebook.test_roundtrip", "test_notebook.SnapshotTests.test_editable_keys_match_schema", "test_notebook.SnapshotTests.test_generated_values", "test_notebook.SnapshotTests.test_large_parser_entries_are_bounded", "test_notebook.SnapshotTests.test_parse_reuse_and_isolation", "test_notebook.SnapshotTests.test_recheck_symlink_on_cached_path", "test_notebook.SnapshotTests.test_spec_cache", "test_restart.Restart.test_authored_logs_are_bounded_and_pinned", "test_restart.Restart.test_state_and_work", "test_restart.Restart.test_state_pin_drift"]
+execution_tests = ["test_runtime.ProductTests.test_csv_shape", "test_runtime.ProductTests.test_historical_signal_is_read_only", "test_runtime.ProductTests.test_step_file_budgets", "test_runtime.Runtime.test_ambiguous_measurement", "test_runtime.Runtime.test_blockers", "test_runtime.Runtime.test_campaign", "test_runtime.Runtime.test_campaign_cancel", "test_runtime.Runtime.test_campaign_file_budget", "test_runtime.Runtime.test_claim", "test_runtime.Runtime.test_count", "test_runtime.Runtime.test_cpu_limit", "test_runtime.Runtime.test_drift", "test_runtime.Runtime.test_evidence_snapshot_context", "test_runtime.Runtime.test_excess_output", "test_runtime.Runtime.test_interrupted_pair", "test_runtime.Runtime.test_lost_launch", "test_runtime.Runtime.test_matched_claim", "test_runtime.Runtime.test_memory_limit", "test_runtime.Runtime.test_missing_claim", "test_runtime.Runtime.test_normal_exit_is_not_signal", "test_runtime.Runtime.test_reconciliation", "test_runtime.Runtime.test_restricted_io", "test_runtime.Runtime.test_running_cancel", "test_runtime.Runtime.test_same_size_input_drift", "test_runtime.Runtime.test_scratch_limited_output", "test_runtime.Runtime.test_summary", "test_runtime.Runtime.test_unavailable_backend", "test_runtime.Runtime.test_wall_limit", "test_runtime.Runtime.test_wrong_units"]
 unit_skipped = []
 digest_vector_verified = true
 execution_demo = "passed"
-unit_tests = 54
+unit_tests = 65
 unit_failures = 0
 
 [[subprocess_check]]
@@ -117,6 +117,11 @@ exit = 0
 parsed = true
 
 [[subprocess_check]]
+command = "restart"
+exit = 0
+parsed = true
+
+[[subprocess_check]]
 command = "run show RUN-000001"
 exit = 0
 parsed = true
@@ -209,12 +214,12 @@ coverage = "External agreement, disagreement, explicit missingness, ambiguous me
 [[execution_acceptance]]
 id = "E08"
 status = "partial"
-coverage = "Four members, partial pairs, retry limit, duplicate submission, pause, resume and cancellation."
+coverage = "Restart coverage, four members, partial pairs, retry limit, duplicate submission, pause, resume and cancellation."
 
 [[execution_acceptance]]
 id = "E09"
 status = "partial"
-coverage = "Reviewed pinned draft, stale edit, replay, original output and freeze byte checks."
+coverage = "Reviewed pinned draft, stale edit, replay, original output and freeze byte checks. Offline bundle verification for campaigns, replications and sealed products."
 
 [[execution_acceptance]]
 id = "E10"
@@ -612,6 +617,20 @@ unknown_flag = true
 [[command]]
 path = "research edit"
 canonical = "research edit"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research evidence export"
+canonical = "research evidence export"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research evidence verify"
+canonical = "research evidence verify"
 help = true
 registry = true
 unknown_flag = true
@@ -1137,6 +1156,13 @@ unknown_flag = true
 [[command]]
 path = "research replication show"
 canonical = "research show"
+help = true
+registry = true
+unknown_flag = true
+
+[[command]]
+path = "research restart"
+canonical = "research restart"
 help = true
 registry = true
 unknown_flag = true
@@ -1857,7 +1883,7 @@ coverage = "Revocation, clone, failed invariant and trust denial"
 id = "A11"
 name = "Human review and resumption"
 status = "partial"
-coverage = "Historical reads, correction and reviewed classification"
+coverage = "Historical reads, correction, reviewed classification and bounded restart summaries"
 
 [[acceptance]]
 id = "A12"

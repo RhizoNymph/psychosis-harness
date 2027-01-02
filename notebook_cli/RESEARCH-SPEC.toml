@@ -906,7 +906,9 @@ research scan [--adopt --reason TEXT --expect-digest HEX] | reindex | search TEX
 research graph [--relation REL]
 research graph ID [--depth N] [--relation REL] [--direction in|out|both]
 research path FROM TO [--direction in|out|both] | backlinks ID
-research brief | status | gaps | conflicts | stale
+research restart | brief | status | gaps | conflicts | stale
+research evidence export BUNDLE [--as-of TXN]
+research evidence verify BUNDLE [--expect-digest HEX]
 research migrate plan --from PATH [--body-only] | migrate check --input PLAN
 research migrate apply --input PLAN --expect-digest HEX
 research migrate rollback BATCH --reason TEXT --expect-digest HEX
@@ -920,6 +922,11 @@ show, edit and transition, e.g. research direction create --input -.
 Use specialized commands for logs, runs, privileged records and frozen state.
 status reports notebook health, daemon, active research and queue counts. brief
 reads the accepted state, next opportunities, current theory and relevant changes.
+restart reads the latest committed records or one --as-of snapshot. Keep accepted
+STATE separate from derived work. Flag older baselines and changed pins. Distinguish
+active from proposed directions and pending proposals from unreviewed work. Bound
+samples and prose, retain totals, and include pins for follow-up. Count jobs by
+status and campaign cells by their latest attempt. Never dispatch or refresh STATE.
 gaps includes underdetermined questions and missing inputs. conflicts and stale
 surface conflicting claims, changed dependencies, invalidated assumptions and reviews.
 doctor is read-only. recover completes safe interrupted writes. scan detects external

@@ -315,6 +315,10 @@ def replication_rows(s, r, pinned):
 def query(s, a, env):
     c = s.cmd
     f = s.f
+    if c == "evidence export":
+        from .evidence import export
+
+        return export(s, a["bundle"])
     if c in ("validate", "scan", "doctor", "synthesis check"):
         return inspect(s, a)
     if c == "tool capabilities":
@@ -424,6 +428,10 @@ def query(s, a, env):
         return s.history[r.get("owner_id", r["id"])][::-1]
     if c == "changes":
         return changes(s, f["since"])
+    if c == "restart":
+        from .restart import restart
+
+        return restart(s)
     if c == "brief":
         state = s.resolve("STATE")
         return {

@@ -1,5 +1,21 @@
 title = "Research notebook agent protocol"
-discovery = ["research --format toml commands", "research --format toml schema list", "research --format toml brief", "research --format toml status"]
+discovery = ["research --format toml commands", "research --format toml schema list", "research --format toml restart", "research --format toml brief", "research --format toml status"]
+restart = """
+After a long pause run research restart --format toml. Check result.snapshot and
+use --as-of with that transaction for each follow-up in result.drill_down.
+Replace ID@REV with a returned ref, KIND with a record family and TXN-ID with
+curated.as_of_transaction when present. Job events takes the unpinned JOB ID.
+The latest committed directions.active excludes proposed directions. brief keeps
+its broader open set. Treat curated.next_actions as suggestions from STATE.
+recent_log covers explicit log add and log correct transactions, including agents.
+Actor names do not authenticate humans. next_steps lists recent recorded intentions
+from uncorrected entries, including next events without a next_steps list.
+These are reported intentions, with no inference that they are still open.
+pending_reviews counts pending proposals. Check unresolved separately for pending
+results and drafts. A completed campaign can have missing evidence. Check the
+selected pairs, unknown and interrupted attempts before continuing. Never infer
+approval, automatically retry uncertain work or treat execution as interpretation.
+"""
 read = """
 Check the process exit status, parse one TOML document, and require ok = true.
 Pass --cursor with unchanged filters until next_cursor disappears. Keep snapshot
@@ -44,3 +60,15 @@ steps = [
  "Use results draft with pinned successful revisions. Check each producer and hash. Leave scientific interpretation for a reviewer."
 ]
 privacy = "Keep credentials and held-out data outside the workspace. Redacted log summaries do not sanitize user-authored metadata, arguments or public products."
+
+[evidence_bundle]
+instructions = """
+From the workspace, run research --format toml evidence export BUNDLE --as-of TXN
+using a new directory outside the notebook. Save result.manifest_sha256 separately.
+Inspect result.complete and result.gaps. Follow manifest.toml links from a finding
+pin to historical records and files. To check the copy offline, run
+research --format toml evidence verify BUNDLE --expect-digest HEX with the saved
+digest. Require result.verified for complete evidence. Intact partial evidence
+returns ok=true with verified=false. Never execute the blobs. Review the original
+records and registered data for sensitive content before sharing.
+"""
