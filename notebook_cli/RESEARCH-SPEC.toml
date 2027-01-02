@@ -907,6 +907,8 @@ research graph [--relation REL]
 research graph ID [--depth N] [--relation REL] [--direction in|out|both]
 research path FROM TO [--direction in|out|both] | backlinks ID
 research brief | status | gaps | conflicts | stale
+research evidence export BUNDLE [--as-of TXN]
+research evidence verify BUNDLE [--expect-digest HEX]
 research migrate plan --from PATH [--body-only] | migrate check --input PLAN
 research migrate apply --input PLAN --expect-digest HEX
 research migrate rollback BATCH --reason TEXT --expect-digest HEX

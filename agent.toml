@@ -43,3 +43,15 @@ steps = [
  "Use results draft with pinned successful revisions. Check each producer and hash. Leave scientific interpretation for a reviewer."
 ]
 privacy = "Keep credentials and held-out data outside the workspace. Redacted log summaries do not sanitize user-authored metadata, arguments or public products."
+
+[evidence_bundle]
+instructions = """
+From the workspace, run research --format toml evidence export BUNDLE --as-of TXN
+using a new directory outside the notebook. Save result.manifest_sha256 separately.
+Inspect result.complete and result.gaps. Follow manifest.toml links from a finding
+pin to historical records and files. To check the copy offline, run
+research --format toml evidence verify BUNDLE --expect-digest HEX with the saved
+digest. Require result.verified for complete evidence. Intact partial evidence
+returns ok=true with verified=false. Never execute the blobs. Review the original
+records and registered data for sensitive content before sharing.
+"""

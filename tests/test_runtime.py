@@ -201,6 +201,21 @@ class Runtime(unittest.TestCase):
             "results record " + self.exp + " --input - --expect-revision 1",
             stdin=dump(draft),
         )
+        bundle = self.call("evidence export sealed")["result"]
+        self.assertTrue(bundle["complete"], bundle)
+        self.assertTrue(self.call("evidence verify sealed")["result"]["verified"])
+        index = tomllib.loads(Path("sealed/manifest.toml").read_text())
+        self.assertTrue(
+            {"receipt", "result", "output"} <= {x["role"] for x in index["files"]}
+        )
+        for row in index["files"]:
+            if row["role"] in {"receipt", "result", "output"}:
+                blob = Path("sealed") / row["sha256"]
+                data = blob.read_bytes()
+                blob.write_bytes(b"tampered")
+                self.call("evidence verify sealed", 4)
+                blob.write_bytes(data)
+
         self.call("validate --strict --artifacts")
         self.call("reindex")
         self.call(
@@ -259,6 +274,8 @@ class Runtime(unittest.TestCase):
         )
         show = self.call("campaign show " + cmp)["result"]
         self.assertEqual(show["coverage"]["complete_pairs"], 2)
+        self.call("evidence export bundle")
+        self.assertTrue(self.call("evidence verify bundle")["result"]["verified"])
         self.assertEqual(len(self.call("campaign members " + cmp)["items"]), 4)
         self.assertEqual(len(self.call("run list --campaign " + cmp)["items"]), 4)
         self.call(
@@ -324,6 +341,8 @@ class Runtime(unittest.TestCase):
         self.call("researchd --root research --once")
         r = self.call("show " + rep)["result"]["record"]
         self.assertEqual((r["verdict"], r["execution_status"]), (verdict, "succeeded"))
+        self.call("evidence export bundle")
+        self.assertTrue(self.call("evidence verify bundle")["result"]["verified"])
         self.assertEqual(self.call("run list")["items"], [])
 
     def test_wrong_units(self):

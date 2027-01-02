@@ -197,3 +197,43 @@ diagnostics = "Stream counts and truncation markers only. Tail requests receive 
 reproducibility = "The profile permits system entropy for libc. A seed records intent and cannot guarantee deterministic code. No technical blinding or sealed seed store."
 [capabilities.other_hosts]
 available = "Offline inspection and planning where the baseline Linux CLI runs. Missing controls or trust block external dispatch. No weaker fallback."
+
+[evidence]
+export = "research --format toml evidence export /tmp/evidence-42 --as-of TXN-000042"
+verify = "research --format toml evidence verify /tmp/evidence-42 --expect-digest HEX"
+scope = """
+Use a new directory with an existing parent outside the notebook and output store.
+Omit --as-of for the latest committed snapshot. Export reads committed record images
+under the notebook lock. It never repairs history or copies the workspace wholesale.
+Keep the returned manifest_sha256 separately and substitute it for HEX on a machine
+with the CLI installed. No project, runner, grant, trust file or network is needed
+for verification. Without a separate digest, a replacement bundle with a rewritten
+checksum can pass. This is an integrity check, not proof of authorship or validity
+of a scientific claim.
+"""
+format = """
+Version 1 is a private directory containing manifest.toml, manifest.sha256 and inert
+SHA-256 named blobs. heads maps IDs to snapshot pins. records maps pins to hashes
+of original TOML. Follow links from finding evidence through experiments, freezes,
+runs and replications. Artifact revisions belong to their owning artifacts record.
+The files table indexes registered material including later analyses, receipts,
+step result documents and sealed products. Repeated hashes share one file.
+Verification reconstructs the index from bundled records and checks plan digests,
+publication metadata, file hashes and directory membership. No bundled program runs.
+"""
+limitations = """
+Check complete and gaps even on exit zero. Missing source files, external references,
+excluded or unhashed payloads and attempts without sealed receipts give partial
+coverage. Intact partial bundles return integrity=true and verified=false. Changed
+source bytes, unsafe paths, or loss of an included file fail the command. Restore
+the pinned bytes to export a historical snapshot after workspace drift. Use local
+regular single-link files. Documents including the manifest are capped at 64 MiB
+each. Large file payloads stream during export and verification.
+Only registered material in scope is covered. Unregistered files, executable
+installations, approvals, policy files, jobs and the full transaction journal
+are outside the bundle. Config and environment artifact roles, hidden workspace
+paths outside sealed products and common sensitive names are excluded. Raw records
+retain their original contents including paths and URIs. Classify artifacts
+carefully and review all included data before sharing. No automatic secret scrub
+is possible while preserving the committed hashes.
+"""
