@@ -262,7 +262,7 @@ context as of export, separate from direct citations and original freeze pins.
 Artifact revisions belong to their owning artifacts record.
 The files table indexes registered material including later analyses, receipts,
 step result documents and sealed products. Repeated hashes share one file.
-Verification reconstructs the index from bundled records and checks plan digests,
+Verification reconstructs the index from bundled records and checks native plan digests,
 publication metadata, file hashes and directory membership. No bundled program runs.
 """
 limitations = """
@@ -280,4 +280,13 @@ paths outside sealed products and common sensitive names are excluded. Raw recor
 retain their original contents including paths and URIs. Classify artifacts
 carefully and review all included data before sharing. No automatic secret scrub
 is possible while preserving the committed hashes.
+"""
+external_reports = """
+Reports saved by finding record-replication have a checked plan digest tied to
+the pinned finding. They produce an external gap because there is no local receipt.
+Recognized imported v1 reports produce an unverified_legacy_external_plan gap.
+Their input pins and hashes are checked, but the original plan digest encoding
+is unavailable and the external document and experiment hashes are declarations.
+Keep the bundle digest independently. An intact bundle with either kind of
+external report returns verified=false.
 """

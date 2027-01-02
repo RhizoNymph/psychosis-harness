@@ -7,7 +7,7 @@ from unittest.mock import patch
 from contract import files
 from demo import Scratch, dump, storage
 
-from notebook_cli.contract import digest, generated
+from notebook_cli.contract import digest, fingerprint, generated
 
 
 class Evidence(unittest.TestCase):
@@ -173,3 +173,124 @@ class Evidence(unittest.TestCase):
             self.call("evidence export bundle", 6)
             self.assertFalse(Path("bundle").exists())
             self.call("status")
+
+    def external_report(self, legacy=False):
+        body = tomllib.loads(Path("fixtures/finding.toml").read_text())
+        body["evidence"][0].update(
+            experiment="EXP-000001@1", runs=[], artifacts=["AST-000001@2"]
+        )
+        recipe = body["reproduction"]
+        recipe.update(
+            execution="manual",
+            method="manual-inspection",
+            experiments=["EXP-000001@1"],
+            source_runs=[],
+            required_tools=[],
+        )
+        del recipe["steps"][0]["tool_ref"]
+        self.call("finding create --input -", stdin=dump(body))
+        report = self.call("template external-report --body-only")
+        add = storage.Store.add
+
+        def imported(store, kind, record, *args, **kwargs):
+            # Model a committed import without running a worker or bypassing
+            # history verification in the exporter.
+            if legacy and kind == "replication":
+                record.update(
+                    plan_digest="a" * 64,
+                    manifest={
+                        "version": 1,
+                        "finding": record["finding"],
+                        "method": "synthetic comparison",
+                        "environment": "fixture",
+                        "limits": "fixture",
+                        "document_sha256": "b" * 64,
+                        "experiment_sha256": "c" * 64,
+                        "inputs": [
+                            {
+                                "ref": "AST-000001@2",
+                                "sha256": digest(Path("analysis.py").read_bytes()),
+                            }
+                        ],
+                    },
+                )
+            return add(store, kind, record, *args, **kwargs)
+
+        with patch.object(storage.Store, "add", imported):
+            self.call(
+                "finding record-replication FND-000001@1 --input -", stdin=dump(report)
+            )
+        return self.call("evidence export out")["result"]
+
+    def rewrite_replication(self, change):
+        root = Path("out")
+        index = root / "manifest.toml"
+        m = tomllib.loads(index.read_text())
+        row = next(x for x in m["records"] if x["kind"] == "replication")
+        old = root / row["sha256"]
+        record = tomllib.loads(old.read_text())
+        change(record)
+        data = generated(record).encode()
+        old.unlink()
+        row["sha256"] = digest(data)
+        (root / row["sha256"]).write_bytes(data)
+        index.write_text(generated(m))
+        (root / "manifest.sha256").write_text(digest(index.read_bytes()) + "\n")
+
+    def test_external_report(self):
+        result = self.external_report()
+        self.assertEqual(
+            result["gaps"], [{"ref": "REP-000001@1", "reason": "external"}]
+        )
+        self.assertFalse(self.call("evidence verify out")["result"]["verified"])
+        self.rewrite_replication(lambda r: r.update(plan_digest="0" * 64))
+        self.assertEqual(
+            self.call("evidence verify out", 4)["errors"][0]["message"],
+            "Plan digest mismatch",
+        )
+
+    def test_legacy_external_report(self):
+        result = self.external_report(legacy=True)
+        self.assertEqual(
+            result["gaps"],
+            [{"ref": "REP-000001@1", "reason": "unverified_legacy_external_plan"}],
+        )
+        verified = self.call(
+            "evidence verify out --expect-digest " + result["manifest_sha256"]
+        )["result"]
+        self.assertTrue(verified["integrity"])
+        self.assertFalse(verified["verified"])
+        self.rewrite_replication(
+            lambda r: r["manifest"]["inputs"][0].update(sha256="0" * 64)
+        )
+        self.assertEqual(
+            self.call("evidence verify out", 4)["errors"][0]["message"],
+            "Frozen dependency changed",
+        )
+
+    def test_legacy_external_shape(self):
+        self.external_report(legacy=True)
+        self.rewrite_replication(lambda r: r["manifest"].update(documents={}))
+        self.call("evidence verify out", 4)
+
+    def test_external_projection_is_type_sensitive(self):
+        self.external_report()
+
+        def change(record):
+            m = record["manifest"]
+            m["recipe"]["steps"][0]["order"] = True
+            record["plan_digest"] = fingerprint(m)
+
+        self.rewrite_replication(change)
+        self.assertEqual(
+            self.call("evidence verify out", 4)["errors"][0]["message"],
+            "External report does not match pinned finding",
+        )
+
+    def test_legacy_external_requires_external_origin(self):
+        self.external_report(legacy=True)
+        self.rewrite_replication(lambda r: r.update(origin="cli"))
+        self.assertEqual(
+            self.call("evidence verify out", 4)["errors"][0]["message"],
+            "Plan digest mismatch",
+        )
